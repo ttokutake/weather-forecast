@@ -25,10 +25,15 @@ async function checkOutput(dir, prefix = "") {
   }
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const rel = prefix + entry.name;
-    if (entry.isDirectory() && [...assets.keys()].some(name => name.startsWith(rel + "/"))) {
-      await checkOutput(new URL(entry.name + "/", dir), rel + "/");
+    if (
+      entry.isDirectory() &&
+      [...assets.keys()].some((name) => name.startsWith(`${rel}/`))
+    ) {
+      await checkOutput(new URL(`${entry.name}/`, dir), `${rel}/`);
     } else if (!entry.isFile() || !assets.has(rel)) {
-      throw new Error("Unexpected file in dist; move it before building: " + rel);
+      throw new Error(
+        `Unexpected file in dist; move it before building: ${rel}`,
+      );
     }
   }
 }

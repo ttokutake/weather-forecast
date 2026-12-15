@@ -1,12 +1,23 @@
 {
   "name": "weather-forecast",
   "private": true,
+  "packageManager": "pnpm@12.29.0",
   "engines": {
     "node": "24.x"
   },
   "scripts": {
-    "verify": "node scripts/verify.mjs",
+    "dev": "node scripts/preview.mjs",
     "build": "node scripts/build.mjs",
-    "dev": "node scripts/preview.mjs"
+    "lint": "biome ci .",
+    "check": "pnpm lint",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@playwright/test": "1.66.0",
+    "@vitest/coverage-v8": "5.1.2",
+    "vitest": "5.1.2"
   }
 }

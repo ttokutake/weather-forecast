@@ -1,11 +1,17 @@
-"use strict";
-const assert = require("node:assert/strict");
-const test = require("node:test");
-const { createForecastLoader, forecastDay } = require("../src/forecast-cache.js");
-const { decodeForecast } = require("../src/forecast-data.js");
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { test } from "vitest";
 
+const require = createRequire(import.meta.url);
+const {
+  createForecastLoader,
+  forecastDay,
+} = require("../src/forecast-cache.js");
+const { decodeForecast } = require("../src/forecast-data.js");
 const start = Date.parse("2026-12-15T14:55:00Z");
-const day = "2026-12-15", next = "2026-12-16", later = "2026-12-17";
+const day = "2026-12-15",
+  next = "2026-12-16",
+  later = "2026-12-17";
 const placeA = "https://api.open-meteo.com/v1/forecast?latitude=35";
 const placeB = "https://api.open-meteo.com/v1/forecast?latitude=36";
 
@@ -18,7 +24,7 @@ function fixture() {
   let readDenied = false;
   let beforeReturn = () => {};
   const storage = {
-    getItem: key => map.get(key) ?? null,
+    getItem: (key) => map.get(key) ?? null,
     setItem(key, value) {
       if (denied) throw new Error("Write denied");
       map.set(key, value);
@@ -38,18 +44,40 @@ function fixture() {
         beforeReturn();
         return {
           ok: fail !== "HTTP",
-          json: async () => fail === "payload" ? {} : {
-            hourly: { time: [requestDay + "T00:00"], precipitation: [0], weather_code: [3] },
-            daily: { time: [requestDay], temperature_2m_max: [requests] },
-          },
+          json: async () =>
+            fail === "payload"
+              ? {}
+              : {
+                  hourly: {
+                    time: [`${requestDay}T00:00`],
+                    precipitation: [0],
+                    weather_code: [3],
+                  },
+                  daily: { time: [requestDay], temperature_2m_max: [requests] },
+                },
         };
       },
     });
   }
   return {
-    map, loader, requests: () => requests, advance: ms => { now += ms; },
-    fail: value => { fail = value; }, deny: () => { denied = true; },
-    denyRead: () => { readDenied = true; }, duringRequest: fn => { beforeReturn = fn; },
+    map,
+    loader,
+    requests: () => requests,
+    advance: (ms) => {
+      now += ms;
+    },
+    fail: (value) => {
+      fail = value;
+    },
+    deny: () => {
+      denied = true;
+    },
+    denyRead: () => {
+      readDenied = true;
+    },
+    duringRequest: (fn) => {
+      beforeReturn = fn;
+    },
   };
 }
 
@@ -126,5 +154,5 @@ test("at most eight forecasts are stored, and future timestamps are ignored", as
   assert.equal(entries.length, 8);
   entries[0].at++;
   f.map.set(cache, JSON.stringify(entries));
-  assert.equal((await f.loader()(placeA + "8", day, next)).forecast.max, 10);
+  assert.equal((await f.loader()(`${placeA}8`, day, next)).forecast.max, 10);
 });

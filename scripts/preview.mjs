@@ -1,9 +1,14 @@
-import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { assets, buildAssets, dist } from "./assets.mjs";
 
 const host = "127.0.0.1";
-const port = 8787;
+const port = Number(process.env.WEATHER_PREVIEW_PORT ?? 8787);
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  throw new Error(
+    "WEATHER_PREVIEW_PORT must be a TCP port between 1 and 65535",
+  );
+}
 await buildAssets();
 createServer(async (req, res) => {
   if (req.method !== "GET" && req.method !== "HEAD") {
@@ -18,13 +23,15 @@ createServer(async (req, res) => {
   }
   try {
     const data = await readFile(new URL(file, dist));
-    res.writeHead(200, {
-      "Content-Type": assets.get(file),
-      "Content-Length": data.length,
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
-    }).end(req.method === "HEAD" ? undefined : data);
+    res
+      .writeHead(200, {
+        "Content-Type": assets.get(file),
+        "Content-Length": data.length,
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      })
+      .end(req.method === "HEAD" ? undefined : data);
   } catch {
     res.writeHead(500).end();
   }
-}).listen(port, host, () => console.log("http://" + host + ":" + port + "/"));
+}).listen(port, host, () => console.log(`http://${host}:${port}/`));
