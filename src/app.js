@@ -40,7 +40,7 @@ function route(){
   if(previousRoute==="#destination")$("place").focus();
  }
  const activeTab=search?2:slot;
- ["home","work","search"].forEach((id,k)=>pressed($(id),activeTab===k));
+ ["home","work-tab","search"].forEach((id,k)=>pressed($(id),activeTab===k));
  previousRoute=view;
 }
 function filter(){
@@ -51,7 +51,7 @@ $("search").onclick=()=>{location.hash="destination"};
 window.addEventListener("hashchange",route);
 function choose(i){const hash=i===1?"#work":"";if(location.hash===hash)route();else location.hash=hash}
 $("home").onclick=()=>choose(0);
-$("work").onclick=()=>choose(1);
+$("work-tab").onclick=()=>choose(1);
 const settings=$("location-settings");
 function showDraft(){
  $("usual-name").textContent=placeLabel(places.get(locationDraft[0]));
@@ -81,6 +81,22 @@ $("settings-open").onclick=()=>{
 };
 $("settings-cancel").onclick=()=>settings.close();
 settings.addEventListener("close",()=>$("settings-open").focus());
+const settingsFeedback=$("settings-feedback"),settingsStatus=$("settings-status");
+let settingsFeedbackTimer;
+function clearSettingsFeedback(){
+ clearTimeout(settingsFeedbackTimer);
+ settingsStatus.textContent="";
+ delete settingsFeedback.dataset.state;
+ $("settings-dismissible").hidden=true;
+}
+function showSettingsFeedback(saved){
+ clearTimeout(settingsFeedbackTimer);
+ settingsFeedback.dataset.state=saved?"success":"error";
+ $("settings-dismissible").hidden=saved;
+ settingsStatus.textContent=saved?"地点設定を保存しました。":"このブラウザーでは保存できないため、変更は今回だけ反映されます。";
+ if(saved)settingsFeedbackTimer=setTimeout(clearSettingsFeedback,3000);
+}
+$("settings-dismissible").onclick=()=>{clearSettingsFeedback();$("settings-open").focus()};
 $("settings-form").onsubmit=e=>{
  e.preventDefault();
  if(document.activeElement===$("settings-query"))return;
@@ -89,7 +105,7 @@ $("settings-form").onsubmit=e=>{
  try{localStorage.setItem(key,JSON.stringify(prefs))}catch{saved=false}
  settings.close();
  if(!$("forecast-page").hidden)refresh();
- $("settings-status").textContent=saved?"地点設定を保存しました。":"このブラウザーでは保存できないため、変更は今回だけ反映されます。";
+ showSettingsFeedback(saved);
 };
 
 const finite=Number.isFinite;
