@@ -1,14 +1,10 @@
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { test } from "vitest";
+import raw from "./data/municipalities.json";
+import type { Municipality } from "./locations";
+import { findPlaces, LEGACY_PLACES, loadPlaces } from "./locations";
 
-const require = createRequire(import.meta.url);
-const {
-  LEGACY_PLACES,
-  loadPlaces,
-  findPlaces,
-} = require("../src/locations.js");
-const data = require("../src/data/municipalities.json");
+const data = raw as Municipality[];
 const byId = new Map(data.map((row) => [row[0], row]));
 test("all 47 prefectures, unique five-digit codes", () => {
   assert.equal(new Set(data.map((row) => row[0].slice(0, 2))).size, 47);
@@ -22,7 +18,7 @@ test("all 47 prefectures, unique five-digit codes", () => {
   );
 });
 test("Tokyo and Hiroshima Fuchu remain distinct, with kana and combined queries", () => {
-  const ids = (s) => findPlaces(data, s).rows.map((r) => r[0]);
+  const ids = (s: string) => findPlaces(data, s).rows.map((r) => r[0]);
   assert.ok(ids("府中市").includes("13206") && ids("府中市").includes("34208"));
   assert.ok(
     ids("広島県 府中市").includes("34208") &&
@@ -32,9 +28,8 @@ test("Tokyo and Hiroshima Fuchu remain distinct, with kana and combined queries"
   assert.ok(ids("東京都府中市").includes("13206"));
 });
 test("islands and reorganized wards do not resolve to mismatched town halls", () => {
-  assert.ok(
-    byId.get("47381")[5] < 124 && byId.get("47381")[6].includes("西表"),
-  );
+  const island = byId.get("47381");
+  assert.ok(island && island[5] < 124 && island[6]?.includes("西表"));
   assert.ok(
     byId.has("22138") &&
       byId.has("22139") &&
@@ -43,7 +38,7 @@ test("islands and reorganized wards do not resolve to mismatched town halls", ()
   );
 });
 test("old favourites migrate and the new IDs remain stable", () => {
-  const mem = { getItem: (k) => (k.endsWith("v1") ? "[2,1]" : null) };
+  const mem = { getItem: (k: string) => (k.endsWith("v1") ? "[2,1]" : null) };
   assert.deepEqual(loadPlaces(mem, byId), ["34208", "13104"]);
   assert.deepEqual(
     loadPlaces({ getItem: () => null }, byId),

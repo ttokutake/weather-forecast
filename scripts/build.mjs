@@ -1,4 +1,4 @@
-import { buildAssets } from "./assets.mjs";
+// Compatibility entry point for the existing Workers Builds command.
+import { build } from "vite";
 
-await buildAssets();
-console.log("Built static assets in dist/");
+await build();

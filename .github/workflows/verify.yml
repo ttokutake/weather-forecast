@@ -36,6 +36,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Lint and formatting
         run: pnpm lint
+      - name: Type check
+        run: pnpm typecheck
       - name: Unit and integration tests with coverage
         run: pnpm test:coverage
   e2e:
@@ -55,7 +57,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Production build
-        run: node scripts/build.mjs
+        run: pnpm build
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
       - name: End-to-end tests

@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { test } from "vitest";
 
-const require = createRequire(import.meta.url);
-const { decodeForecast } = require("../src/forecast-data.js");
+import { decodeForecast } from "./forecast-data";
+
 const day = "2026-12-31",
   next = "2027-01-01";
 function sample() {
@@ -17,7 +16,7 @@ function sample() {
   return {
     hourly: {
       time,
-      precipitation: time.map((_, i) => i),
+      precipitation: time.map<unknown>((_, i) => i),
       weather_code: time.map((_, i) => i + 100),
     },
     daily: {

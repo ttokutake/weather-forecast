@@ -103,3 +103,21 @@ test("persists the usual place and leaves a cancelled office change unsaved", as
     page.getByRole("heading", { name: /東京都 新宿区/ }),
   ).toBeVisible();
 });
+
+test("failed forecasts hide the previous place's data until retry succeeds", async ({
+  page,
+}) => {
+  await expect(page.getByText("23°C")).toBeVisible();
+  await page.route(
+    "https://api.open-meteo.com/**",
+    (route) => route.fulfill({ status: 503 }),
+    { times: 1 },
+  );
+  await page.getByRole("button", { name: "職場", exact: true }).tap();
+  const retry = page.getByRole("button", { name: "再試行" });
+  await expect(retry).toBeVisible();
+  await expect(page.getByText("23°C")).toBeHidden();
+  await retry.tap();
+  await expect(page.getByText("23°C")).toBeVisible();
+  await expect(retry).toBeHidden();
+});

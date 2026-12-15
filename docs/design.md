@@ -1,0 +1,41 @@
+# 設計と運用
+
+## コードとデータ
+
+| ファイル                | 責務                                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------------ |
+| `src/app.ts`            | 画面、ハッシュによる地点切り替え、天気の要約。古いリクエストの結果は画面に反映しない |
+| `src/locations.ts`      | 地点設定の復元と端末内の検索                                                         |
+| `src/forecast-data.ts`  | Open-Meteo の応答を日別・時間別の表示値に変換                                        |
+| `src/forecast-cache.ts` | 日本時間の日付計算と予報の再利用                                                     |
+
+[Open-Meteo](https://open-meteo.com/en/docs) から日本時間で2日分を取得します。天気コードは各時刻の値、降水量は直前1時間の合計を使います。15–16時の棒には16時、23–24時には翌日0時の値が必要です。日最大UVは `uv_index_max` です。
+
+## ブラウザーの保存形式
+
+- `sorabiyori.v2` に普段と職場の5桁の自治体コードを順に保存します。旧 `sorabiyori.v1` の番号と旧形式の行き先リンクも読み取ります。
+- `weather-forecast.responses.v1` にリクエストURLと対象日で識別した予報を最大8件保存します。取得から10分未満で同じ日本時間の日付に限り再利用し、不正な応答は再取得します。
+- 保存先は localStorage です。開発、プレビュー、本番はオリジンが異なるため、設定は共有されません。
+
+## 地点データと出典
+
+`src/data/municipalities.json` は自治体コード、都道府県、市区町村、よみ、緯度、経度、地点の補足を収録します。国土交通省の[市町村役場等及び公的集会施設データ](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P05-v3_0.html) 2022年版と[行政区域コード表](https://nlftp.mlit.go.jp/ksj/gml/codelist/AdminiBoundary_CD.xlsx) 2024年版を加工しています。[国土数値情報の利用規約](https://nlftp.mlit.go.jp/ksj/other/agreement.html) と [浜松市の区再編](https://www.city.hamamatsu.shizuoka.jp/ksh/faq/3.html) も参照してください。
+
+原則は役所付近の代表点です。竹富町は西表島の上原付近を使い、管轄外の庁舎しかないなど代表点を特定できない自治体は省いています。
+
+## CI と依存管理
+
+- [Verify](../.github/workflows/verify.yml) は両ジョブで `.node-version` を読み、`pnpm install --frozen-lockfile` を実行します。
+- `checks` は PR で依存の変更を検査し、重大度 high 以上の既知の脆弱性があれば失敗します。`pnpm lint`、`pnpm typecheck`、`pnpm test:coverage` を実行します。予報変換、キャッシュ、地点検索の文・分岐・関数・行に80%の基準を設定しています。
+- `e2e` は `pnpm build` の後に Chromium を準備し、`pnpm test:e2e` で配信用ファイルを検証します。Playwright は Open-Meteo の応答を固定し、通信失敗も再現します。
+- 両ジョブの成功を `verify` が確認します。[CodeQL](../.github/workflows/codeql.yml) は別に実行します。[main のルール定義](../.github/rulesets/codeql-main.json) は High 以上の脆弱性と Error を対象にしています。
+- [Renovate](../renovate.json) の npm 通常更新と pnpm のインストールには公開から3日間の待機期間があります。Renovate の脆弱性修正は待機の対象外です。
+
+## Cloudflare Workers Builds
+
+`main` のビルドでは [Workers Builds のバージョン指定](https://developers.cloudflare.com/workers/ci-cd/builds/build-image/) に従い、Node.js は `.node-version`、pnpm は `package.json` の `packageManager` で指定します。変更時はビルドログで実際の版とコマンドを確認します。
+
+- ビルドは `pnpm build` です。管理画面で従来の `node scripts/build.mjs` が未使用と確認できるまで、同じ Vite を呼ぶ互換用の入口を残します。どちらも開発依存が必要です。
+- [wrangler.jsonc](../wrangler.jsonc) は Static Assets として `dist/` のみを配信します。HTML、JS、自治体 JSON が対象です。`workers_dev: true` と `preview_urls: false` を維持します。GitHub Actions は検証のみを担当します。
+
+公開範囲や用途を変更する際は [Open-Meteo 利用条件](https://open-meteo.com/en/terms) の非商用条件、利用上限、出典・加工の表示と [気象庁の予報業務FAQ](https://www.jma.go.jp/jma/kishou/minkan/q_a_m.html) を確認してください。予報取得時は地点の座標が提供元のログに残る可能性があります。
