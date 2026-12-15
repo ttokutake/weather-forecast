@@ -1,4 +1,4 @@
-# お天気
+# 天気予報 / weather forecast
 Windowsでは index.html を直接開いて予報画面を確認できます。依存パッケージやサーバーは不要です。
 
 ## 開発
@@ -14,7 +14,7 @@ Windowsでは index.html を直接開いて予報画面を確認できます。�
 - 地点の出典と収録範囲は下記。公開は未実施です。
 
 ## 全国の地点検索
-国土交通省の「国土数値情報（市町村役場等及び公的集会施設データ、2022年）」と「行政区域コード表（2024年）」を出典とし、お天気用に代表点・検索用名称・自治体コードだけを抽出・加工しました。
+国土交通省の「国土数値情報（市町村役場等及び公的集会施設データ、2022年）」と「行政区域コード表（2024年）」を出典とし、天気予報用に代表点・検索用名称・自治体コードだけを抽出・加工しました。
 - https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P05-v3_0.html
 - https://nlftp.mlit.go.jp/ksj/gml/codelist/AdminiBoundary_CD.xlsx
 - https://nlftp.mlit.go.jp/ksj/other/agreement.html
