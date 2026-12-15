@@ -1,8 +1,8 @@
 "use strict";
 const assert=require("node:assert/strict");
 const test=require("node:test");
-const {LEGACY_PLACES,loadPlaces,findPlaces}=require("./locations");
-const data=require("./municipalities");
+const {LEGACY_PLACES,loadPlaces,findPlaces}=require("../src/locations.js");
+const data=require("../src/data/municipalities.js");
 const byId=new Map(data.map(row=>[row[0],row]));
 test("all 47 prefectures, unique five-digit codes",()=>{
  assert.equal(new Set(data.map(row=>row[0].slice(0,2))).size,47);
