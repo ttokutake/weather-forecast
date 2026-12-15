@@ -58,6 +58,14 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Production build
         run: pnpm build
+      - name: Validate Workers configuration without deploying
+        env:
+          WRANGLER_SEND_METRICS: "false"
+          CLOUDFLARE_API_TOKEN: ""
+          CLOUDFLARE_API_KEY: ""
+          CLOUDFLARE_EMAIL: ""
+          CLOUDFLARE_ACCOUNT_ID: ""
+        run: pnpm --package=wrangler@4.173.1 dlx wrangler deploy --dry-run --config wrangler.jsonc
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
       - name: End-to-end tests
