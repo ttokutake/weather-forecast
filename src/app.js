@@ -43,7 +43,6 @@ function filter(){
 }
 $("query").oninput=filter;
 $("search").onclick=()=>{location.hash="destination"};
-$("back-forecast").onclick=()=>{location.hash=slot===2?"destination-"+dest:slot===1?"work":""};
 window.addEventListener("hashchange",route);
 function choose(i){const hash=i===1?"#work":"";if(location.hash===hash)route();else location.hash=hash}
 $("home").onclick=()=>choose(0);
