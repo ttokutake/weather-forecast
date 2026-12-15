@@ -17,7 +17,12 @@ Node.js 24 と package.json の packageManager で指定した pnpm を使用し
 3. `pnpm test` は Vitest で予報の変換・キャッシュ・地点検索・配信ファイルを検査します。カバレッジ付きは `pnpm test:coverage` です。
 4. 初回は `pnpm exec playwright install chromium` を実行します。`pnpm test:e2e` は、別ポートの `127.0.0.1:4173` を起動し、実ブラウザーを使ってスマホ操作を確認します。Open-Meteo の応答は模擬するため、シークレットは不要です。ポート競合時は `WEATHER_TEST_PORT` で変更できます。
 
-GitHub Actions の `checks` と `e2e` が両方成功すると必須の `verify` が通ります。CodeQL は別に実行します。PR では pnpm audit で重大度 high 以上の依存パッケージの脆弱性も検査します。
+GitHub Actions の `checks` と `e2e` が両方成功すると必須の `verify` が通ります。CodeQL は別に実行します。PR では GitHub Dependency Review で新たに入る依存パッケージを検査し、重大度 high 以上の既知の脆弱性があれば失敗します。
+
+## 依存パッケージの更新
+
+- Podcast Player・バスケニュースと同じく、Renovate は npm パッケージの更新PRだけを作成します。通常更新は公開から3日以上経過し、公開日時を確認できるバージョンが対象です。脆弱性の修正は待機期間の対象外です。
+- CI とブランチ保護を通過した Renovate のPRは GitHub の自動マージ対象です。通常の pnpm インストールも3日間の待機ルールを適用します。
 
 ## 配信用ファイル
 
