@@ -4,6 +4,7 @@ const root = new URL("../", import.meta.url);
 export const dist = new URL("dist/", root);
 export const assets = new Map([
   ["index.html", "text/html; charset=utf-8"],
+  ["src/forecast-cache.js", "text/javascript; charset=utf-8"],
   ["src/app.js", "text/javascript; charset=utf-8"],
   ["src/forecast-data.js", "text/javascript; charset=utf-8"],
   ["src/locations.js", "text/javascript; charset=utf-8"],
