@@ -34,6 +34,8 @@ function route(){
   refresh();
   if(previousRoute==="#destination")$("place").focus();
  }
+ const activeTab=search?2:slot;
+ ["home","work","search"].forEach((id,k)=>pressed($(id),activeTab===k));
  previousRoute=view;
 }
 function filter(){
@@ -136,7 +138,6 @@ async function refresh(){
  $("date").textContent="今日　"+(now.getUTCMonth()+1)+"月"+now.getUTCDate()+"日（"+"日月火水木金土"[now.getUTCDay()]+"）";
  $("place").textContent=placeLabel(row);$("point-label").textContent=pointLabel??"";
  $("map").href="https://maps.gsi.go.jp/#16/"+latitude+"/"+longitude+"/";
- ["home","work","search"].forEach((id,k)=>pressed($(id),slot===k));
  $("forecast").hidden=$("rain").hidden=$("retry").hidden=true;
  $("status").textContent="予報を取得中…";
  try{
