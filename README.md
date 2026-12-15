@@ -17,7 +17,7 @@ Node.js 24 と package.json の packageManager で指定した pnpm を使用し
 3. `pnpm test` は Vitest で予報の変換・キャッシュ・地点検索・配信ファイルを検査します。カバレッジ付きは `pnpm test:coverage` です。
 4. 初回は `pnpm exec playwright install chromium` を実行します。`pnpm test:e2e` は、別ポートの `127.0.0.1:4173` を起動し、実ブラウザーを使ってスマホ操作を確認します。Open-Meteo の応答は模擬するため、シークレットは不要です。ポート競合時は `WEATHER_TEST_PORT` で変更できます。
 
-GitHub Actions の `checks` と `e2e` が両方成功すると必須の `verify` が通ります。CodeQL は別に実行します。
+GitHub Actions の `checks` と `e2e` が両方成功すると必須の `verify` が通ります。CodeQL は別に実行します。PR では pnpm audit で重大度 high 以上の依存パッケージの脆弱性も検査します。
 
 ## 配信用ファイル
 
