@@ -28,7 +28,7 @@ GitHub Actions の `checks` と `e2e` が両方成功すると必須の `verify`
 
 - `node scripts/build.mjs` はブラウザーに必要なファイルだけを `dist/` にコピーします。テスト、Git設定、リポジトリの他のファイルは含みません。
 - Cloudflare Workersの[Static Assets](https://developers.cloudflare.com/workers/static-assets/)を使用する構成です。`wrangler.jsonc` は `dist/` だけを指定し、Workerの実行コードやDBは不要です。
-- バージョンごとの直接URLだけを無効にしています。通常の本番URLは変更しません。
+- 本番の workers.dev URL は workers_dev: true で維持し、バージョンごとの直接URLは preview_urls: false で無効にします。
 - 公開条件を確認してから Workers Builds で保護された `main` に接続する予定です。ビルドコマンドは `node scripts/build.mjs`。この変更だけではCloudflareの作成、配信、プレビュー公開は行いません。
 
 ## 公開前に
