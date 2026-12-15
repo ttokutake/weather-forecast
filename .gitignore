@@ -9,3 +9,5 @@ coverage/
 Thumbs.db
 dist/
 .wrangler/
+playwright-report/
+test-results/
