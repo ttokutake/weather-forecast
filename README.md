@@ -21,7 +21,7 @@ pnpm dev
 | コマンド             | 確認内容                                               |
 | -------------------- | ------------------------------------------------------ |
 | `pnpm check`         | Biome の `pnpm lint` と TypeScript の `pnpm typecheck` |
-| `pnpm test`          | Vitest の単体テストと配信ファイルの検査                |
+| `pnpm test`          | Vitest の単体テスト                                    |
 | `pnpm test:coverage` | テストとカバレッジ判定                                 |
 | `pnpm build`         | Vite で配信用の `dist/` を生成                         |
 | `pnpm preview`       | ビルド結果を [ローカルで確認](http://127.0.0.1:4173/)  |
