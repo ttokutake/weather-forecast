@@ -2,7 +2,7 @@
 const assert=require("node:assert/strict");
 const test=require("node:test");
 const {LEGACY_PLACES,loadPlaces,findPlaces}=require("../src/locations.js");
-const data=require("../src/data/municipalities.js");
+const data=require("../src/data/municipalities.json");
 const byId=new Map(data.map(row=>[row[0],row]));
 test("all 47 prefectures, unique five-digit codes",()=>{
  assert.equal(new Set(data.map(row=>row[0].slice(0,2))).size,47);
@@ -33,4 +33,13 @@ test("missing and blank searches stay empty; broad queries cap DOM size",()=>{
  const wide=findPlaces(data,"市");
  assert.ok(wide.total>20);
  assert.equal(wide.rows.length,20);
+});
+test("prefecture labels are consistent and Nakagawa is found without spaces",()=>{
+ const labels=new Map();
+ for(const [id,prefecture] of data){
+  const code=id.slice(0,2);
+  if(labels.has(code))assert.equal(prefecture,labels.get(code));
+  else labels.set(code,prefecture);
+ }
+ assert.deepEqual(findPlaces(data,"福岡県那珂川市").rows.map(row=>row[0]),["40231"]);
 });

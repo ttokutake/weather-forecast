@@ -5,6 +5,8 @@
     "node": "24.x"
   },
   "scripts": {
-    "verify": "node scripts/verify.mjs"
+    "verify": "node scripts/verify.mjs",
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/preview.mjs"
   }
 }

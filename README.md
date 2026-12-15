@@ -1,15 +1,19 @@
 # 天気予報 / weather forecast
-Windowsでは index.html を直接開いて予報画面を確認できます。依存パッケージやサーバーは不要です。
+Windowsでは、このPC内だけに接続できるローカルプレビューで予報画面を確認できます。依存パッケージのインストールは不要です。
 
 ## 開発
+- Node.js 24 で `node scripts/preview.mjs` を実行して、[http://127.0.0.1:8787/](http://127.0.0.1:8787/) を開きます。ポートは固定、接続はこのPC内に限定します。依存パッケージは不要です。ソースを編集したら再起動して配信ファイルを更新します。
+- 地点データは `src/data/municipalities.json` が唯一の原本です。ブラウザーのファイル読み込み制限のため、HTMLを直接開く方法からローカルHTTPへ切り替わりました。以前のファイルURLで保存した地点は削除されませんが、ローカルHTTPには自動で引き継がれません。新しいURLで一度だけ設定してください。
+- 予報はブラウザーから Open-Meteo に取得します。通信エラー時は架空の予報を表示せず、再試行できます。
+- `node scripts/verify.mjs` で構文とテストを検証します。GitHub Actionsも同じ手順です。
 
-- 動作確認：Windows でこのフォルダーの `index.html` を Edge で直接開きます。アプリを開くだけなら Node.js、依存パッケージ、ローカルサーバーは不要です。
--ソースの構文確認とWindows外部パッケージのインストールは不要です。
-- GitHub Actions も同じ `node scripts/verify.mjs` を実行します。変更は PR で検証し、デプロイは別に管理します。
-- 予報はブラウザーから取得します。サンプルはテストにのみ使い、通信エラー時は架空の予報を表示しません。
+## 配信用ファイル
+- `node scripts/build.mjs` はブラウザーに必要なファイルだけを `dist/` にコピーします。テスト、Git設定、リポジトリの他のファイルは含みません。
+- Cloudflare Workersの[Static Assets](https://developers.cloudflare.com/workers/static-assets/)を使用する構成です。`wrangler.jsonc` は `dist/` だけを指定し、Workerの実行コードやDBは不要です。
+- 公開条件を確認してから Workers Builds で保護された `main` に接続する予定です。ビルドコマンドは `node scripts/build.mjs`。この変更だけではCloudflareの作成、配信、プレビュー公開は行いません。
 
 ## 公開前に
-- [Open-Meteo 利用条件](https://open-meteo.com/en/terms) に沿って、無料APIの非商用条件・利用上限・出典表示を確認する。データのライセンスとホストAPIの条件は別です。
+- [Open-Meteo 利用条件](https://open-meteo.com/en/terms) に沿って、無料APIの非商用条件・利用上限・出典表示を確認する。データの CC BY 4.0 ライセンス（出典・加工の明示）とホストAPIの条件は別です。予報取得時に代表地点の緯度・経度を送信し、提供元の障害調査用ログに座標が残る場合があります。
 - [気象庁の予報業務FAQ](https://www.jma.go.jp/jma/kishou/minkan/q_a_m.html) の範囲を確認する。6時間の天気要約を含む日本向け公開は、必要に応じて気象庁に確認し、適用を整理してから行う。
 - 地点の出典と収録範囲は下記。公開は未実施です。
 
@@ -21,7 +25,6 @@ Windowsでは index.html を直接開いて予報画面を確認できます。�
 - 浜松市の区再編の出典: https://www.city.hamamatsu.shizuoka.jp/ksh/faq/3.html
 
 原則は役所付近の代表点で、市区町村全域を代表する観測値ではありません。竹富町は石垣市の庁舎ではなく西表島・上原付近を使用します。管轄外の庁舎しかない地点など、代表点を安全に特定できない行は掲載していません。都道府県名・自治体名・かなでの検索は端末内で行います。
-file URL のブラウザ保存は環境に依存します。旧版と同じ index.html を開いた場合は旧3地点の登録を読み込み、市区町村コードで引き継ぎます。公開版は固定のHTTPSオリジンを使用します。
 
 ## CodeQL と main のマージ条件
 Podcast Player、バスケニュースと同じ方針です。CodeQL は、main 向けの PR と main の更新時に JavaScript/TypeScript と GitHub Actions を解析します。

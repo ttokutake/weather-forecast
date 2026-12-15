@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const files = ["src/app.js", "src/forecast-data.js", "src/locations.js", "src/data/municipalities.js", "scripts/verify.mjs"];
+const files = ["src/app.js", "src/forecast-data.js", "src/locations.js", "scripts/assets.mjs", "scripts/build.mjs", "scripts/preview.mjs", "scripts/verify.mjs"];
 
 function node(args) {
   const result = spawnSync(process.execPath, args, { cwd: root, stdio: "inherit" });
@@ -11,4 +11,4 @@ function node(args) {
 }
 
 for (const file of files) node(["--check", file]);
-node(["--test", "tests/forecast-data.test.js", "tests/locations.test.js"]);
+node(["--test", "tests/forecast-data.test.js", "tests/locations.test.js", "tests/assets.test.mjs"]);

@@ -1,5 +1,6 @@
 "use strict";
 const $=id=>document.getElementById(id);
+function start(MUNICIPALITIES){
 const places=new Map(MUNICIPALITIES.map(row=>[row[0],row]));
 const key="sorabiyori.v2";
 const deviceStorage={getItem:key=>window.localStorage.getItem(key)};
@@ -155,3 +156,20 @@ async function refresh(){
 }
 $("retry").onclick=refresh;
 route();
+
+}
+
+async function loadMunicipalities(){
+ if(location.protocol==="file:"){
+  $("status").textContent="Node.jsで node scripts/preview.mjs を実行して、http://127.0.0.1:8787/ を開いてください。";
+  return;
+ }
+ try{
+  const response=await fetch("src/data/municipalities.json");
+  if(!response.ok)throw new Error("Municipality request failed");
+  start(await response.json());
+ }catch{
+  $("status").textContent="地点データを読み込めませんでした。ページを再読み込みしてください。";
+ }
+}
+void loadMunicipalities();
