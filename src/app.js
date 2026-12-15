@@ -1,4 +1,10 @@
 "use strict";
+document.addEventListener("keydown",event=>{
+ if(event.key==="Tab")document.documentElement.setAttribute("data-keyboard-focus","");
+});
+document.addEventListener("pointerdown",()=>{
+ document.documentElement.removeAttribute("data-keyboard-focus");
+},true);
 const $=id=>document.getElementById(id);
 const loadForecast=createForecastLoader({
  getStorage:()=>window.localStorage,
@@ -33,9 +39,7 @@ function route(){
  if(search){
   if(previousRoute!==view){
    filter();
-   const query=$("query");
-   query.classList.toggle("pointer-focus",!$("search").matches(":focus-visible"));
-   query.focus();
+   $("query").focus();
   }
  }else{
   const match=/^#destination-(\d+)$/.exec(view);
@@ -52,8 +56,6 @@ function filter(){
  renderMatches($("query"),$("list"),$("search-status"),id=>{location.hash="destination-"+id});
 }
 $("query").oninput=filter;
-$("query").onpointerdown=()=>{$("query").classList.add("pointer-focus")};
-$("query").onblur=()=>{$("query").classList.remove("pointer-focus")};
 $("search").onclick=()=>{location.hash="destination"};
 window.addEventListener("hashchange",route);
 function choose(i){const hash=i===1?"#work":"";if(location.hash===hash)route();else location.hash=hash}

@@ -9,9 +9,7 @@ main{max-width:760px;margin:auto;padding:20px 14px}
 header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:6px}
 header{margin-bottom:20px;font-size:19px}button,input,select{font:inherit;color:inherit;border:1px solid #c2d4e4;background:white;border-radius:13px;padding:10px;min-height:44px}
 button{cursor:pointer;font-weight:600;font-size:14px}button:hover{border-color:#1463b0}
-:focus-visible{outline:3px solid #b64708;outline-offset:2px}
-#query:focus-visible{outline:2px solid #32689c;outline-offset:1px}
-#query.pointer-focus:focus{outline:none}
+:focus{outline:none}
 [aria-pressed=true]{background:#154c87;color:white;border-color:transparent}
 nav button{flex:1;padding:8px 2px}
 section,details,.panel{background:white;border-radius:21px;padding:18px;margin-top:14px;box-shadow:0 4px 18px #15354d08}
@@ -43,6 +41,23 @@ footer{padding:18px 4px}a{color:#17558f}#status{margin:12px 2px 0;font-size:14px
  main{padding-top:max(20px,env(safe-area-inset-top,0px));padding-right:max(14px,env(safe-area-inset-right,0px));padding-bottom:calc(20px + var(--weather-tabs-height));padding-left:max(14px,env(safe-area-inset-left,0px))}
  nav{position:fixed;z-index:1;inset:auto 0 0;min-height:var(--weather-tabs-height);padding:8px max(14px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));background:#eff5fa;border-top:1px solid #c2d4e4}
  #settings-feedback{bottom:calc(12px + var(--weather-tabs-height))}
+}
+html[data-keyboard-focus] :is(button,input,a,summary):focus,
+html[data-keyboard-focus] #bars button:focus,
+html[data-keyboard-focus] .settings-actions button:focus {
+ background:#3c245d;color:white;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:2px
+}
+html[data-keyboard-focus] #bars button:focus span{color:inherit;text-decoration:underline}
+html[data-keyboard-focus] #bars button:focus i{background:#c4a6ea}
+html[data-keyboard-focus] input:focus::placeholder{color:#efe4ff;opacity:1}
+@media(forced-colors:active){
+ html[data-keyboard-focus] :is(button,input,a,summary):focus,
+ html[data-keyboard-focus] #bars button:focus,
+ html[data-keyboard-focus] .settings-actions button:focus {
+  forced-color-adjust:none;background:Highlight;color:HighlightText
+ }
+ html[data-keyboard-focus] #bars button:focus i{background:HighlightText}
+ html[data-keyboard-focus] input:focus::placeholder{color:HighlightText}
 }
 </style>
 <main>
