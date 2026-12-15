@@ -28,8 +28,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "node scripts/preview.mjs",
-    env: { WEATHER_PREVIEW_PORT: String(port) },
+    command: `pnpm preview --host 127.0.0.1 --port ${port} --strictPort`,
     url,
     reuseExistingServer: false,
   },

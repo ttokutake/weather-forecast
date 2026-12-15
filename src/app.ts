@@ -1,3 +1,13 @@
+import municipalitiesUrl from "./data/municipalities.json?url";
+import { createForecastLoader, forecastDay } from "./forecast-cache";
+import { decodeForecast, type Forecast } from "./forecast-data";
+import {
+  findPlaces,
+  LEGACY_PLACES,
+  loadPlaces,
+  type Municipality,
+} from "./locations";
+
 document.addEventListener("keydown", (event) => {
   if (event.key === "Tab")
     document.documentElement.setAttribute("data-keyboard-focus", "");
@@ -9,28 +19,48 @@ document.addEventListener(
   },
   true,
 );
-const $ = (id) => document.getElementById(id);
+function $(id: "query" | "settings-query"): HTMLInputElement;
+function $(id: "location-settings"): HTMLDialogElement;
+function $(id: "map"): HTMLAnchorElement;
+function $(id: string): HTMLElement;
+function $(id: string) {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`Missing element: ${id}`);
+  return el;
+}
 const loadForecast = createForecastLoader({
   getStorage: () => window.localStorage,
   request: (url) => fetch(url, { signal: AbortSignal.timeout(12000) }),
   decode: decodeForecast,
 });
-function start(MUNICIPALITIES) {
+function start(MUNICIPALITIES: Municipality[]) {
   const places = new Map(MUNICIPALITIES.map((row) => [row[0], row]));
+  function place(id: string) {
+    const row = places.get(id);
+    if (!row) throw new Error("Unknown municipality");
+    return row;
+  }
   const key = "sorabiyori.v2";
-  const deviceStorage = { getItem: (key) => window.localStorage.getItem(key) };
+  const deviceStorage = {
+    getItem: (key: string) => window.localStorage.getItem(key),
+  };
   let prefs = loadPlaces(deviceStorage, places),
     slot = 0,
     dest = prefs[0],
     version = 0;
-  function pressed(el, value) {
+  function pressed(el: HTMLElement, value: boolean) {
     el.setAttribute("aria-pressed", String(value));
   }
-  const placeLabel = (row) => `${row[1]} ${row[2]}`;
+  const placeLabel = (row: Municipality) => `${row[1]} ${row[2]}`;
   let previousRoute = "";
   let locationDraft = [...prefs],
     editingSlot = 0;
-  function renderMatches(input, list, note, select) {
+  function renderMatches(
+    input: HTMLInputElement,
+    list: HTMLElement,
+    note: HTMLElement,
+    select: (id: string) => void,
+  ) {
     const { rows, total } = findPlaces(MUNICIPALITIES, input.value);
     list.replaceChildren();
     for (const row of rows) {
@@ -66,7 +96,7 @@ function start(MUNICIPALITIES) {
       const id =
         match &&
         (match[1].length === 5 ? match[1] : LEGACY_PLACES[Number(match[1])]);
-      if (places.has(id)) {
+      if (id && places.has(id)) {
         dest = id;
         slot = 2;
       } else slot = view === "#work" ? 1 : 0;
@@ -89,7 +119,7 @@ function start(MUNICIPALITIES) {
     location.hash = "destination";
   };
   window.addEventListener("hashchange", route);
-  function choose(i) {
+  function choose(i: 0 | 1) {
     const hash = i === 1 ? "#work" : "";
     if (location.hash === hash) route();
     else location.hash = hash;
@@ -98,10 +128,10 @@ function start(MUNICIPALITIES) {
   $("work-tab").onclick = () => choose(1);
   const settings = $("location-settings");
   function showDraft() {
-    $("usual-name").textContent = placeLabel(places.get(locationDraft[0]));
-    $("office-name").textContent = placeLabel(places.get(locationDraft[1]));
+    $("usual-name").textContent = placeLabel(place(locationDraft[0]));
+    $("office-name").textContent = placeLabel(place(locationDraft[1]));
   }
-  function editPlace(i) {
+  function editPlace(i: 0 | 1) {
     editingSlot = i;
     $("settings-search").hidden = false;
     $("settings-query").value = "";
@@ -141,21 +171,22 @@ function start(MUNICIPALITIES) {
   settings.addEventListener("close", () => $("settings-open").focus());
   const settingsFeedback = $("settings-feedback"),
     settingsStatus = $("settings-status");
-  let settingsFeedbackTimer;
+  let settingsFeedbackTimer: number | undefined;
   function clearSettingsFeedback() {
     clearTimeout(settingsFeedbackTimer);
     settingsStatus.textContent = "";
     delete settingsFeedback.dataset.state;
     $("settings-dismissible").hidden = true;
   }
-  function showSettingsFeedback(saved) {
+  function showSettingsFeedback(saved: boolean) {
     clearTimeout(settingsFeedbackTimer);
     settingsFeedback.dataset.state = saved ? "success" : "error";
     $("settings-dismissible").hidden = saved;
     settingsStatus.textContent = saved
       ? "地点設定を保存しました。"
       : "このブラウザーでは保存できないため、変更は今回だけ反映されます。";
-    if (saved) settingsFeedbackTimer = setTimeout(clearSettingsFeedback, 3000);
+    if (saved)
+      settingsFeedbackTimer = window.setTimeout(clearSettingsFeedback, 3000);
   }
   $("settings-dismissible").onclick = () => {
     clearSettingsFeedback();
@@ -176,8 +207,8 @@ function start(MUNICIPALITIES) {
     showSettingsFeedback(saved);
   };
 
-  const finite = Number.isFinite;
-  function condition(c) {
+  const finite = (n: number | null): n is number => Number.isFinite(n);
+  function condition(c: number | null) {
     if (!finite(c)) return "欠測";
     if (c <= 1) return "晴れ";
     if (c <= 3) return "曇り";
@@ -185,9 +216,9 @@ function start(MUNICIPALITIES) {
     if (c >= 95) return "雷雨";
     return (c >= 71 && c <= 77) || c === 85 || c === 86 ? "雪" : "雨";
   }
-  function period(a) {
+  function period(a: Forecast["codes"]) {
     const labels = a.map(condition);
-    const common = (items) =>
+    const common = (items: string[]) =>
       items
         .slice()
         .sort(
@@ -205,7 +236,7 @@ function start(MUNICIPALITIES) {
           ? first
           : `${first}→${last}`;
   }
-  function icon(label) {
+  function icon(label: string) {
     const sun =
       '<circle cx="36" cy="30" r="21" fill="#ffb638"/><circle cx="36" cy="30" r="26" stroke="#ffc659" stroke-width="2" fill="none"/>';
     const cloud =
@@ -227,7 +258,7 @@ function start(MUNICIPALITIES) {
       "</svg>"
     );
   }
-  function render({ max, min, uv, codes, mm }) {
+  function render({ max, min, uv, codes, mm }: Forecast) {
     $("periods").innerHTML = [0, 6, 12, 18]
       .map((h) => {
         const label = period(codes.slice(h, h + 6));
@@ -237,14 +268,14 @@ function start(MUNICIPALITIES) {
           "–" +
           (h + 6) +
           "時</small>" +
-          icon(label.split("→").pop()) +
+          icon(label.split("→").pop() ?? label) +
           "<b>" +
           label +
           "</b></div>"
         );
       })
       .join("");
-    const temp = (n) => (finite(n) ? `${n}°C` : "欠測");
+    const temp = (n: number | null) => (finite(n) ? `${n}°C` : "欠測");
     $("high").textContent = temp(max);
     $("low").textContent = temp(min);
     $("uv").textContent = finite(uv)
@@ -286,7 +317,7 @@ function start(MUNICIPALITIES) {
   async function refresh() {
     const token = ++version,
       i = slot === 2 ? dest : prefs[slot];
-    const row = places.get(i),
+    const row = place(i),
       [, , , , latitude, longitude, pointLabel] = row;
     const startedAt = Date.now(),
       now = new Date(startedAt + 9 * 3600000);
@@ -307,10 +338,10 @@ function start(MUNICIPALITIES) {
     $("status").textContent = "予報を取得中…";
     try {
       const params = new URLSearchParams({
-        latitude,
-        longitude,
+        latitude: String(latitude),
+        longitude: String(longitude),
         timezone: "Asia/Tokyo",
-        forecast_days: 2,
+        forecast_days: "2",
         hourly: "precipitation,weather_code",
         daily: "temperature_2m_max,temperature_2m_min,uv_index_max",
       });
@@ -345,13 +376,8 @@ function start(MUNICIPALITIES) {
 }
 
 async function loadMunicipalities() {
-  if (location.protocol === "file:") {
-    $("status").textContent =
-      "Node.jsで node scripts/preview.mjs を実行して、http://127.0.0.1:8787/ を開いてください。";
-    return;
-  }
   try {
-    const response = await fetch("src/data/municipalities.json");
+    const response = await fetch(municipalitiesUrl);
     if (!response.ok) throw new Error("Municipality request failed");
     start(await response.json());
   } catch {

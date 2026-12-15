@@ -1,4 +1,14 @@
-function decodeForecast({ hourly: h, daily: d }, day, next) {
+export type Forecast = ReturnType<typeof decodeForecast>;
+export function decodeForecast(data: unknown, day: string, next: string) {
+  if (
+    !data ||
+    typeof data !== "object" ||
+    !("hourly" in data) ||
+    !("daily" in data)
+  )
+    throw new Error("Invalid forecast");
+  const h = data.hourly as Record<string, unknown>;
+  const d = data.daily as Record<string, unknown>;
   if (
     !Array.isArray(h?.time) ||
     !Array.isArray(h.precipitation) ||
@@ -10,8 +20,11 @@ function decodeForecast({ hourly: h, daily: d }, day, next) {
   if (j < 0 || !h.time.includes(`${day}T00:00`))
     throw new Error("Forecast date missing");
   const byTime = new Map(h.time.map((t, i) => [t, i]));
-  const read = (xs, i) => (Number.isFinite(xs?.[i]) ? xs[i] : null);
-  const clock = (n) => `${day}T${String(n).padStart(2, "0")}:00`;
+  const read = (xs: unknown, i: number | undefined) => {
+    const value: unknown = Array.isArray(xs) && i !== undefined ? xs[i] : null;
+    return typeof value === "number" && Number.isFinite(value) ? value : null;
+  };
+  const clock = (n: number) => `${day}T${String(n).padStart(2, "0")}:00`;
   const hours = Array.from({ length: 24 }, (_, i) => i);
   return {
     max: read(d.temperature_2m_max, j),
@@ -26,4 +39,3 @@ function decodeForecast({ hourly: h, daily: d }, day, next) {
     ),
   };
 }
-if (typeof module !== "undefined") module.exports = { decodeForecast };

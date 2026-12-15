@@ -31,19 +31,6 @@
   },
   "overrides": [
     {
-      "includes": ["src/**/*.js"],
-      "javascript": {
-        "globals": [
-          "createForecastLoader",
-          "decodeForecast",
-          "forecastDay",
-          "findPlaces",
-          "loadPlaces",
-          "LEGACY_PLACES"
-        ]
-      }
-    },
-    {
       "linter": {
         "rules": {
           "style": {

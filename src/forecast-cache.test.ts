@@ -1,13 +1,9 @@
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { test } from "vitest";
 
-const require = createRequire(import.meta.url);
-const {
-  createForecastLoader,
-  forecastDay,
-} = require("../src/forecast-cache.js");
-const { decodeForecast } = require("../src/forecast-data.js");
+import { createForecastLoader, forecastDay } from "./forecast-cache";
+import { decodeForecast } from "./forecast-data";
+
 const start = Date.parse("2026-12-15T14:55:00Z");
 const day = "2026-12-15",
   next = "2026-12-16",
@@ -24,8 +20,8 @@ function fixture() {
   let readDenied = false;
   let beforeReturn = () => {};
   const storage = {
-    getItem: (key) => map.get(key) ?? null,
-    setItem(key, value) {
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem(key: string, value: string) {
       if (denied) throw new Error("Write denied");
       map.set(key, value);
     },
@@ -63,10 +59,10 @@ function fixture() {
     map,
     loader,
     requests: () => requests,
-    advance: (ms) => {
+    advance: (ms: number) => {
       now += ms;
     },
-    fail: (value) => {
+    fail: (value: string) => {
       fail = value;
     },
     deny: () => {
@@ -75,7 +71,7 @@ function fixture() {
     denyRead: () => {
       readDenied = true;
     },
-    duringRequest: (fn) => {
+    duringRequest: (fn: () => void) => {
       beforeReturn = fn;
     },
   };
@@ -137,7 +133,7 @@ test("corrupt JSON, invalid cached data and denied storage fall back to HTTP", a
   const cache = "weather-forecast.responses.v1";
   f.map.set(cache, "{");
   assert.equal((await f.loader()(placeA, day, next)).forecast.max, 1);
-  const entries = JSON.parse(f.map.get(cache));
+  const entries = JSON.parse(f.map.get(cache) ?? "null");
   entries[0].data = {};
   f.map.set(cache, JSON.stringify(entries));
   f.deny();
@@ -150,7 +146,7 @@ test("at most eight forecasts are stored, and future timestamps are ignored", as
   const f = fixture();
   const cache = "weather-forecast.responses.v1";
   for (let i = 0; i < 9; i++) await f.loader()(placeA + i, day, next);
-  const entries = JSON.parse(f.map.get(cache));
+  const entries = JSON.parse(f.map.get(cache) ?? "null");
   assert.equal(entries.length, 8);
   entries[0].at++;
   f.map.set(cache, JSON.stringify(entries));

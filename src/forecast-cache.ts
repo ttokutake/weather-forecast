@@ -1,20 +1,33 @@
+import type { decodeForecast } from "./forecast-data";
+
+type Entry = { id: string; at: number; data: unknown };
+type LoaderOptions = {
+  getStorage: () => Pick<Storage, "getItem" | "setItem">;
+  request: (
+    url: string,
+  ) => Promise<{ ok: boolean; json: () => Promise<unknown> }>;
+  decode: typeof decodeForecast;
+  clock?: () => number;
+};
 const FORECAST_CACHE_KEY = "weather-forecast.responses.v1";
 const FORECAST_CACHE_TTL = 10 * 60 * 1000;
 const FORECAST_CACHE_LIMIT = 8;
 
-function forecastDay(now, offset = 0) {
+export function forecastDay(now: number, offset = 0) {
   return new Date(now + (9 + offset * 24) * 3600000).toISOString().slice(0, 10);
 }
 
-function createForecastLoader({
+export function createForecastLoader({
   getStorage,
   request,
   decode,
   clock = Date.now,
-}) {
-  function readStorage(now) {
+}: LoaderOptions) {
+  function readStorage(now: number): Entry[] {
     try {
-      const entries = JSON.parse(getStorage().getItem(FORECAST_CACHE_KEY));
+      const entries = JSON.parse(
+        getStorage().getItem(FORECAST_CACHE_KEY) ?? "null",
+      );
       if (!Array.isArray(entries)) return [];
       return entries
         .filter((entry) => {
@@ -31,7 +44,7 @@ function createForecastLoader({
     }
   }
 
-  return async function loadForecast(url, day, next) {
+  return async function loadForecast(url: string, day: string, next: string) {
     const id = JSON.stringify([url, day, next]);
     const now = clock();
     if (forecastDay(now) === day) {
@@ -68,6 +81,3 @@ function createForecastLoader({
     return { forecast, retrievedAt };
   };
 }
-
-if (typeof module !== "undefined")
-  module.exports = { createForecastLoader, forecastDay };
