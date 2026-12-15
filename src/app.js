@@ -1,5 +1,10 @@
 "use strict";
 const $=id=>document.getElementById(id);
+const loadForecast=createForecastLoader({
+ getStorage:()=>window.localStorage,
+ request:url=>fetch(url,{signal:AbortSignal.timeout(12000)}),
+ decode:decodeForecast
+});
 function start(MUNICIPALITIES){
 const places=new Map(MUNICIPALITIES.map(row=>[row[0],row]));
 const key="sorabiyori.v2";
@@ -132,8 +137,8 @@ function render({max,min,uv,codes,mm}){
 async function refresh(){
  const token=++version,i=slot===2?dest:prefs[slot];
  const row=places.get(i),[,,,,latitude,longitude,pointLabel]=row;
- const now=new Date(Date.now()+9*3600000);
- const day=now.toISOString().slice(0,10),next=new Date(+now+86400000).toISOString().slice(0,10);
+ const startedAt=Date.now(),now=new Date(startedAt+9*3600000);
+ const day=forecastDay(startedAt),next=forecastDay(startedAt,1);
  $("date").textContent="今日　"+(now.getUTCMonth()+1)+"月"+now.getUTCDate()+"日（"+"日月火水木金土"[now.getUTCDay()]+"）";
  $("place").textContent=placeLabel(row);$("point-label").textContent=pointLabel??"";
  $("map").href="https://maps.gsi.go.jp/#16/"+latitude+"/"+longitude+"/";
@@ -141,13 +146,12 @@ async function refresh(){
  $("status").textContent="予報を取得中…";
  try{
   const params=new URLSearchParams({latitude,longitude,timezone:"Asia/Tokyo",forecast_days:2,hourly:"precipitation,weather_code",daily:"temperature_2m_max,temperature_2m_min,uv_index_max"});
-  const response=await fetch("https://api.open-meteo.com/v1/forecast?"+params,{signal:AbortSignal.timeout(12000)});
-  if(!response.ok)throw new Error("Forecast request failed");
-  const result=decodeForecast(await response.json(),day,next);
+  const {forecast:result,retrievedAt}=await loadForecast("https://api.open-meteo.com/v1/forecast?"+params,day,next);
   if(token!==version)return;
+  if(forecastDay(Date.now())!==day){void refresh();return}
   render(result);
   $("forecast").hidden=$("rain").hidden=false;
-  $("status").textContent="Open-Meteo の予報 ｜ "+new Date().toLocaleTimeString("ja-JP",{timeZone:"Asia/Tokyo",hour:"2-digit",minute:"2-digit"})+" 取得";
+  $("status").textContent="Open-Meteo の予報 ｜ "+new Date(retrievedAt).toLocaleTimeString("ja-JP",{timeZone:"Asia/Tokyo",hour:"2-digit",minute:"2-digit"})+" 取得";
  }catch{
   if(token!==version)return;
   $("status").textContent="予報を取得できませんでした。";
