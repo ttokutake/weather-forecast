@@ -31,7 +31,12 @@ function route(){
  $("destination-page").hidden=!search;
  $("forecast-page").hidden=search;
  if(search){
-  if(previousRoute!==view){filter();$("query").focus()}
+  if(previousRoute!==view){
+   filter();
+   const query=$("query");
+   query.classList.toggle("pointer-focus",!$("search").matches(":focus-visible"));
+   query.focus();
+  }
  }else{
   const match=/^#destination-(\d+)$/.exec(view);
   const id=match&&(match[1].length===5?match[1]:LEGACY_PLACES[Number(match[1])]);
@@ -47,6 +52,8 @@ function filter(){
  renderMatches($("query"),$("list"),$("search-status"),id=>{location.hash="destination-"+id});
 }
 $("query").oninput=filter;
+$("query").onpointerdown=()=>{$("query").classList.add("pointer-focus")};
+$("query").onblur=()=>{$("query").classList.remove("pointer-focus")};
 $("search").onclick=()=>{location.hash="destination"};
 window.addEventListener("hashchange",route);
 function choose(i){const hash=i===1?"#work":"";if(location.hash===hash)route();else location.hash=hash}
