@@ -333,7 +333,6 @@ function start(MUNICIPALITIES: Municipality[]) {
       "）";
     $("place").textContent = placeLabel(row);
     $("point-label").textContent = pointLabel ?? "";
-    $("map").href = `https://maps.gsi.go.jp/#16/${latitude}/${longitude}/`;
     $("forecast").hidden = $("rain").hidden = $("retry").hidden = true;
     $("status").textContent = "予報を取得中…";
     try {

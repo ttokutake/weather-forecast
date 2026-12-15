@@ -121,3 +121,26 @@ test("failed forecasts hide the previous place's data until retry succeeds", asy
   await expect(page.getByText("23°C")).toBeVisible();
   await expect(retry).toBeHidden();
 });
+
+test("keeps weather and municipality attribution in the mobile footer", async ({
+  page,
+}) => {
+  const footer = page.locator("footer");
+  await expect(
+    footer.getByRole("link", { name: "Open-Meteo" }),
+  ).toHaveAttribute("href", "https://open-meteo.com/");
+  await expect(footer.getByRole("link", { name: "CC BY 4.0" })).toHaveAttribute(
+    "href",
+    "https://creativecommons.org/licenses/by/4.0/",
+  );
+  await expect(footer).toContainText("天気を4区分に集計");
+  await expect(
+    footer.getByRole("link", { name: /国土交通省/ }),
+  ).toHaveAttribute(
+    "href",
+    "https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P05-v3_0.html",
+  );
+  await expect(footer).not.toContainText(
+    /日本時間|開発版|表示は予報です|地理院地図/,
+  );
+});

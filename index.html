@@ -85,8 +85,11 @@ html[data-keyboard-focus] input:focus::placeholder{color:#efe4ff;opacity:1}
 <div id="bars"></div><div class="row sub"><span>0時</span><span>6時</span><span>12時</span><span>18時</span><span>24時</span></div>
 <p id="read" aria-live="polite"></p><small>棒を選ぶと値を表示します。横線は0 mm、×は欠測。</small></section>
 
-<footer>日本時間 ｜ 開発版<br>予報の取得時は選択地点の代表点の座標を <a href="https://open-meteo.com/en/docs">Open-Meteo</a> に送信します。表示は予報です。<br><!-- biome-ignore lint/a11y/useValidAnchor: The selected coordinates supply the link destination in app.ts. -->
-<a id="map">地理院地図で代表地点を見る</a><br>地点：<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P05-v3_0.html">国土交通省 国土数値情報</a>を加工</footer></div>
+<footer>
+市区町村の代表座標を予報元の <a href="https://open-meteo.com/">Open-Meteo</a> に送信します。<br>
+予報データ：<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>（天気を4区分に集計）<br>
+地点データ：<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P05-v3_0.html">国土交通省「国土数値情報（市町村役場等及び公的集会施設）」</a>を加工
+</footer></div>
 <div id="settings-feedback"><p id="settings-status" role="status" aria-atomic="true"></p><button id="settings-dismissible" type="button" hidden>閉じる</button></div><dialog id="location-settings" aria-labelledby="settings-title">
 <form id="settings-form">
 <h2 id="settings-title">地点設定</h2>
