@@ -1,7 +1,7 @@
 "use strict";
 const test=require("node:test");
 const assert=require("node:assert/strict");
-const {decodeForecast}=require("./forecast-data");
+const {decodeForecast}=require("../src/forecast-data.js");
 const day="2026-12-31",next="2027-01-01";
 function sample(){
  const time=[...Array.from({length:24},(_,i)=>day+"T"+String(i).padStart(2,"0")+":00"),next+"T00:00"];
