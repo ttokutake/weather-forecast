@@ -35,7 +35,7 @@
 
 `main` のビルドでは [Workers Builds のバージョン指定](https://developers.cloudflare.com/workers/ci-cd/builds/build-image/) に従い、Node.js は `.node-version`、pnpm は `package.json` の `packageManager` で指定します。変更時はビルドログで実際の版とコマンドを確認します。
 
-- ビルドは `pnpm build` です。管理画面で従来の `node scripts/build.mjs` が未使用と確認できるまで、同じ Vite を呼ぶ互換用の入口を残します。どちらも開発依存が必要です。
+- ビルドは `pnpm build` です。Cloudflare Workers Builds でも同じコマンドを使います。ビルドには開発依存が必要です。
 - [wrangler.jsonc](../wrangler.jsonc) は Static Assets として `dist/` のみを配信します。HTML、JS、自治体 JSON が対象です。`workers_dev: true` と `preview_urls: false` を維持します。GitHub Actions は検証のみを担当します。
 
 公開範囲や用途を変更する際は [Open-Meteo 利用条件](https://open-meteo.com/en/terms) の非商用条件、利用上限、出典・加工の表示と [気象庁の予報業務FAQ](https://www.jma.go.jp/jma/kishou/minkan/q_a_m.html) を確認してください。予報取得時は地点の座標が提供元のログに残る可能性があります。
