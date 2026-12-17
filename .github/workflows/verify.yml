@@ -38,6 +38,8 @@ jobs:
         run: pnpm lint
       - name: Type check
         run: pnpm typecheck
+      - name: Test Workers Builds settings with mock responses
+        run: node --test scripts/check-workers-builds.test.mjs
       - name: Unit and integration tests with coverage
         run: pnpm test:coverage
   e2e:
