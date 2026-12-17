@@ -274,15 +274,10 @@ function discovery(change = () => {}) {
   return { calls, request };
 }
 
-test("first push uses two scoped GETs and exposes only the eight fields", async () => {
+test("resolve the named Worker without logging any live values", async () => {
   const { request, calls } = discovery();
-  const result = await checkImpl(noTag, request, false, () => null, empty, {
-    plan: true,
-  });
-  assert.deepEqual(result, {
-    code: 0,
-    message: JSON.stringify({ expected: config.expected }),
-  });
+  const result = await checkImpl(noTag, request, false, undefined, config);
+  assert.deepEqual(result, { code: 0, message: "match: 8 fields" });
   const base = `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/`;
   assert.deepEqual(calls, [
     [`${base}workers/scripts`, "GET", "error"],
@@ -315,24 +310,13 @@ for (const [name, change] of Object.entries({
   otherRepo: (_, t) => {
     t.result[0].repo_connection.repo_name = "other";
   },
-  preview: (_, t) => {
-    t.result[0].branch_includes = ["preview"];
-  },
   missing: (_, t) => {
     delete t.result[0].build_caching_enabled;
-  },
-  command: (_, t) => {
-    t.result[0].deploy_command = "npx wrangler deploy --var KEY:private";
-  },
-  pattern: (_, t) => {
-    t.result[0].path_excludes = ["private"];
   },
 })) {
   test(`discovery refuses ${name} without disclosing data`, async () => {
     const { request, calls } = discovery(change);
-    const result = await checkImpl(noTag, request, false, () => null, empty, {
-      plan: true,
-    });
+    const result = await checkImpl(noTag, request, false, undefined, config);
     assert.equal(result.code, 2);
     assert.equal(result.update, undefined);
     assert.doesNotMatch(result.message, /private|expected|not public/);
@@ -340,18 +324,15 @@ for (const [name, change] of Object.entries({
   });
 }
 
-test("a pinned tag must match the named Worker on discovery", async () => {
-  const { request, calls } = discovery();
-  const result = await checkImpl(
-    { ...env, CLOUDFLARE_WORKER_TAG: "c".repeat(32) },
-    request,
-    false,
-    () => null,
-    empty,
-    { plan: true },
-  );
-  assert.equal(result.code, 2);
-  assert.equal(calls.length, 1);
+test("drift reports field names without logging live commands or patterns", async () => {
+  const { request } = discovery((_, t) => {
+    t.result[0].deploy_command = "private";
+    t.result[0].path_excludes = ["private"];
+  });
+  assert.deepEqual(await checkImpl(noTag, request, false, undefined, config), {
+    code: 1,
+    message: "drift: path_excludes, deploy_command",
+  });
 });
 
 test("returning to null cannot trigger discovery", async () => {
@@ -367,18 +348,9 @@ const changed = structuredClone(config);
 changed.expected.build_caching_enabled = false;
 for (const [label, proposal, status] of [
   ["match", config, 0],
-  ["mismatch", changed, 1],
+  ["mismatch", changed, 2],
 ]) {
-  test(`first registration ${label}: neither PR nor push can request apply`, async () => {
-    const pr = await checkImpl(
-      noTag,
-      discovery().request,
-      false,
-      undefined,
-      empty,
-      { candidate: proposal },
-    );
-    assert.equal(pr.code, status);
+  test(`first registration ${label}: push cannot request apply`, async () => {
     const plan = await checkImpl(
       noTag,
       discovery().request,
@@ -387,10 +359,20 @@ for (const [label, proposal, status] of [
       proposal,
       { plan: true },
     );
-    assert.equal(plan.code, status === 0 ? 0 : 2);
+    assert.equal(plan.code, status);
     assert.equal(plan.update, undefined);
   });
 }
+
+test("a missing previous declaration cannot trigger a plan", async () => {
+  const { request, calls } = discovery();
+  const result = await checkImpl(noTag, request, false, () => null, changed, {
+    plan: true,
+  });
+  assert.equal(result.code, 2);
+  assert.equal(result.update, undefined);
+  assert.deepEqual(calls, []);
+});
 
 test("PR reports proposed fields separately from unexpected production drift", async () => {
   const read = () => Response.json(fixture());
