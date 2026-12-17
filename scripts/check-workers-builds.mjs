@@ -68,7 +68,6 @@ function pushBaseline(env) {
     });
   if (git("rev-parse", "HEAD").trim() !== after) throw new Error();
   git("merge-base", "--is-ancestor", before, after);
-  if (!git("ls-tree", before, "--", "workers-builds.json")) return null;
   const previous = JSON.parse(git("show", `${before}:workers-builds.json`));
   if (previous === null) throw new Error();
   return previous;
@@ -106,25 +105,6 @@ async function list(request, account, token, path) {
   return result;
 }
 
-// Never print arbitrary shell commands or patterns in public Actions logs.
-// This allowlist only filters observed values. It supplies no defaults.
-function publishable(actual) {
-  return (
-    isDeepStrictEqual(actual.branch_includes, ["main"]) &&
-    actual.branch_excludes.length === 0 &&
-    (actual.path_includes.length === 0 ||
-      isDeepStrictEqual(actual.path_includes, ["*"])) &&
-    actual.path_excludes.length === 0 &&
-    ["", ".", "/", "./"].includes(actual.root_directory) &&
-    ["pnpm build", "pnpm run build"].includes(actual.build_command) &&
-    [
-      "npx wrangler deploy",
-      "pnpm exec wrangler deploy",
-      "pnpm wrangler deploy",
-    ].includes(actual.deploy_command)
-  );
-}
-
 function differences(left, right) {
   return Object.keys(fields).filter(
     (key) => !isDeepStrictEqual(left[key], right[key]),
@@ -139,14 +119,10 @@ export async function check(
   config = repositoryConfig,
   { plan = false, candidate, verifyId } = {},
 ) {
-  const enrolling =
-    config?.repository === repository && config.expected === null;
   const pr = candidate !== undefined;
   if (pr && !validConfiguration(candidate))
     return unknown("invalid proposed production configuration");
-  if (enrolling && (apply || (!plan && !pr)))
-    return unknown("production baseline not enrolled");
-  if (!enrolling && !validConfiguration(config))
+  if (!validConfiguration(config))
     return unknown("invalid production configuration");
   const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token } = env;
   let tag = env.CLOUDFLARE_WORKER_TAG;
@@ -172,19 +148,13 @@ export async function check(
     return unknown("untrusted apply context");
   try {
     const baseline = apply || plan ? loadBaseline(env) : null;
-    if (enrolling && plan && baseline !== null)
-      return unknown("baseline removal refused");
     const registered = validConfiguration(baseline);
-    if (apply && !registered) return unknown("invalid baseline");
-    if (
-      plan &&
-      baseline !== null &&
-      !registered &&
-      !(baseline.repository === repository && baseline.expected === null)
-    )
+    const firstRegistration =
+      plan && baseline?.repository === repository && baseline.expected === null;
+    if ((apply || plan) && !registered && !firstRegistration)
       return unknown("invalid baseline");
 
-    if (enrolling || !tag) {
+    if (!tag) {
       const scripts = await list(request, account, token, "workers/scripts");
       if (!Array.isArray(scripts)) return scripts;
       const targets = scripts.filter(
@@ -194,8 +164,7 @@ export async function check(
       if (
         targets.length !== 1 ||
         typeof found !== "string" ||
-        !identifier.test(found) ||
-        (tag && tag !== found)
+        !identifier.test(found)
       )
         return unknown("worker mismatch");
       tag = found;
@@ -232,18 +201,8 @@ export async function check(
     );
     if (!validConfiguration({ repository, expected: actual }))
       return unknown("invalid live settings");
-    if (enrolling && !publishable(actual))
-      return unknown("settings outside public allowlist");
-    if (enrolling && plan) {
-      return { code: 0, message: JSON.stringify({ expected: actual }) };
-    }
-    const expected = enrolling ? candidate.expected : config.expected;
-    const drift = differences(actual, expected);
+    const drift = differences(actual, config.expected);
     if (pr) {
-      if (enrolling)
-        return drift.length
-          ? { code: 1, message: `enrollment mismatch: ${drift.join(", ")}` }
-          : { code: 0, message: "enrollment matches live settings" };
       const proposal = differences(config.expected, candidate.expected);
       const liveProposal = differences(actual, candidate.expected);
       return {
@@ -251,7 +210,7 @@ export async function check(
         message: `live/main: ${drift.join(", ") || "match"}; main/PR: ${proposal.join(", ") || "match"}; live/PR: ${liveProposal.join(", ") || "match"}`,
       };
     }
-    if (plan && !registered && drift.length)
+    if (firstRegistration && drift.length)
       return unknown("initial registration must match production");
     if (
       (apply || plan) &&
