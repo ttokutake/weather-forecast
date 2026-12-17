@@ -1,8 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test.beforeEach(async ({ page }) => {
-  const day = "2026-12-15",
-    next = "2026-12-16";
+function forecast(day: string, next: string, rain: Record<number, number>) {
   const time = [
     ...Array.from(
       { length: 24 },
@@ -10,25 +8,120 @@ test.beforeEach(async ({ page }) => {
     ),
     `${next}T00:00`,
   ];
-  await page.clock.setFixedTime(new Date("2026-12-15T03:00:00Z"));
-  await page.route("https://api.open-meteo.com/**", (route) =>
+  return {
+    hourly: {
+      time,
+      precipitation: time.map((_, hour) => rain[hour] ?? 0),
+      weather_code: time.map(() => 0),
+    },
+    daily: {
+      time: [day],
+      temperature_2m_max: [23],
+      temperature_2m_min: [12],
+      uv_index_max: [3],
+    },
+  };
+}
+
+const api = "https://api.open-meteo.com/**";
+test.beforeEach(async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-15T05:58:00+09:00") });
+  await page.clock.pauseAt(new Date("2026-12-15T05:59:59+09:00"));
+  await page.route(api, (route) =>
     route.fulfill({
-      json: {
-        hourly: {
-          time,
-          precipitation: time.map((_, hour) => (hour === 6 ? 2.5 : 0)),
-          weather_code: time.map(() => 0),
-        },
-        daily: {
-          time: [day],
-          temperature_2m_max: [23],
-          temperature_2m_min: [12],
-          uv_index_max: [3],
-        },
-      },
+      json: forecast("2026-12-15", "2026-12-16", { 6: 2.5, 7: 0.1, 24: 3 }),
     }),
   );
   await page.goto("/");
+});
+
+test("tracks JST boundaries and selects the hour ending at the API timestamp", async ({
+  page,
+}) => {
+  const current = page.locator("#periods [aria-current=time]");
+  const selected = page.locator("#bars [aria-pressed=true]");
+  await expect(current).toContainText("0–6時");
+  await expect(current).not.toHaveCSS("box-shadow", "none");
+  await expect(page.locator("#read")).toHaveText("5–6時 2.5 mm");
+  await expect(page.locator("#scale")).toHaveText("上限 5 mm");
+  await page.clock.fastForward(1000);
+  await expect(current).toContainText("6–12時");
+  await expect(page.locator("#read")).toHaveText("6–7時 0.1 mm");
+  await expect(selected.locator("i")).toHaveAttribute("style", "height:2%");
+  await page.clock.fastForward("06:00:00");
+  await expect(current).toContainText("12–18時");
+  await expect(selected).toHaveAccessibleName("12–13時 0 mm");
+  await page.clock.fastForward("11:00:00");
+  await expect(current).toContainText("18–24時");
+  await expect(selected).toHaveAccessibleName("23–24時 3 mm");
+  await page.route(api, (route) =>
+    route.fulfill({
+      json: forecast("2026-12-16", "2026-12-17", { 1: 1 }),
+    }),
+  );
+  await page.clock.fastForward("01:00:00");
+  await expect(current).toContainText("0–6時");
+  await expect(selected).toHaveAccessibleName("0–1時 1 mm");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});
+
+test("keeps a manual choice across cached renders and fresh forecasts for that place", async ({
+  page,
+}) => {
+  await page.locator("#bars button").first().tap();
+  await page.locator("#work-tab").tap();
+  await expect(page.locator("#read")).toHaveText("5–6時 2.5 mm");
+  await page.route(api, (route) =>
+    route.fulfill({
+      json: forecast("2026-12-15", "2026-12-16", { 1: 12.5 }),
+    }),
+  );
+  await page.locator("#home").tap();
+  await expect(page.locator("#read")).toHaveText("0–1時 0 mm");
+  await page.clock.fastForward("00:11:00");
+  await expect(page.locator("#periods [aria-current=time]")).toContainText(
+    "6–12時",
+  );
+  await page.locator("#home").tap();
+  await expect(page.locator("#scale")).toHaveText("上限 13 mm");
+  await expect(page.locator("#read")).toHaveText("0–1時 12.5 mm");
+  const ratio = await page
+    .locator("#bars [aria-pressed=true] i")
+    .evaluate(
+      (el) =>
+        el.getBoundingClientRect().height /
+        (el.parentElement?.clientHeight ?? 0),
+    );
+  expect(ratio).toBeCloseTo(12.5 / 13, 3);
+});
+
+test("drops yesterday's selection on resume and hides stale data until retry", async ({
+  page,
+}) => {
+  await page.locator("#bars button").last().tap();
+  await page.clock.setSystemTime(new Date("2026-12-16T00:00:00+09:00"));
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange")),
+  );
+  await expect(page.locator("#retry")).toBeVisible();
+  await expect(page.locator("#periods [aria-current]")).toHaveCount(0);
+  await expect(page.locator("#rain")).toBeHidden();
+  await page.route(api, (route) =>
+    route.fulfill({
+      json: forecast("2026-12-16", "2026-12-17", {}),
+    }),
+  );
+  await page.locator("#retry").tap();
+  await expect(page.locator("#date")).toContainText("12月16日");
+  await expect(page.locator("#periods [aria-current=time]")).toContainText(
+    "0–6時",
+  );
+  await expect(page.locator("#read")).toHaveText("0–1時 0 mm");
+  await expect(page.locator("#scale")).toHaveText("上限 5 mm");
 });
 
 test("shows weather and switches destinations without overwriting the usual place", async ({

@@ -258,7 +258,23 @@ function start(MUNICIPALITIES: Municipality[]) {
       "</svg>"
     );
   }
-  function render({ max, min, uv, codes, mm }: Forecast) {
+  const selectedHours = new Map<string, number>();
+  let displayDay = "";
+  let timer: number;
+  let updateTime: ((hour: number) => void) | undefined;
+  function syncClock() {
+    window.clearTimeout(timer);
+    if (document.hidden || $("forecast-page").hidden) return;
+    const now = Date.now();
+    timer = window.setTimeout(syncClock, 3600000 - (now % 3600000));
+    if (displayDay !== forecastDay(now)) {
+      void refresh();
+      return;
+    }
+    updateTime?.(new Date(now + 9 * 3600000).getUTCHours());
+  }
+
+  function render({ max, min, uv, codes, mm }: Forecast, id: string) {
     $("periods").innerHTML = [0, 6, 12, 18]
       .map((h) => {
         const label = period(codes.slice(h, h + 6));
@@ -291,7 +307,7 @@ function start(MUNICIPALITIES: Municipality[]) {
         " " +
         uv
       : "欠測";
-    const cap = Math.max(1, Math.ceil(Math.max(...mm.filter(finite))));
+    const cap = Math.max(5, Math.ceil(Math.max(...mm.filter(finite))));
     $("scale").textContent = `上限 ${cap} mm`;
     $("bars").replaceChildren();
     const buttons = mm.map((n, h) => {
@@ -300,19 +316,31 @@ function start(MUNICIPALITIES: Municipality[]) {
       b.setAttribute("aria-label", value);
       b.innerHTML = finite(n)
         ? '<i style="height:' +
-          (n === 0 ? "2px" : `max(5px,${(n / cap) * 100}%)`) +
+          (n === 0 ? "2px" : `${(n / cap) * 100}%`) +
           '"></i>'
         : "<span>×</span>";
+      if (n === 0) b.className = "dry";
       b.onclick = () => {
-        buttons.forEach((el) => {
-          pressed(el, el === b);
-        });
-        $("read").textContent = value;
+        selectedHours.set(id, h);
+        select(h);
       };
       $("bars").append(b);
       return b;
     });
-    buttons[Math.max(0, mm.indexOf(Math.max(...mm.filter(finite))))].click();
+    function select(hour: number) {
+      buttons.forEach((button, h) => {
+        pressed(button, h === hour);
+      });
+      $("read").textContent = buttons[hour].getAttribute("aria-label");
+    }
+    updateTime = (hour) => {
+      Array.from($("periods").children).forEach((period, index) => {
+        if (index === Math.floor(hour / 6))
+          period.setAttribute("aria-current", "time");
+        else period.removeAttribute("aria-current");
+      });
+      select(selectedHours.get(id) ?? hour);
+    };
   }
   async function refresh() {
     const token = ++version,
@@ -323,6 +351,10 @@ function start(MUNICIPALITIES: Municipality[]) {
       now = new Date(startedAt + 9 * 3600000);
     const day = forecastDay(startedAt),
       next = forecastDay(startedAt, 1);
+    if (displayDay !== day) selectedHours.clear();
+    displayDay = day;
+    updateTime = undefined;
+    $("periods").replaceChildren();
     $("date").textContent =
       "今日　" +
       (now.getUTCMonth() + 1) +
@@ -354,7 +386,7 @@ function start(MUNICIPALITIES: Municipality[]) {
         void refresh();
         return;
       }
-      render(result);
+      render(result, i);
       $("forecast").hidden = $("rain").hidden = false;
       $("status").textContent =
         "Open-Meteo の予報 ｜ " +
@@ -364,12 +396,15 @@ function start(MUNICIPALITIES: Municipality[]) {
           minute: "2-digit",
         }) +
         " 取得";
+      syncClock();
     } catch {
       if (token !== version) return;
       $("status").textContent = "予報を取得できませんでした。";
       $("retry").hidden = false;
     }
   }
+  document.addEventListener("visibilitychange", syncClock);
+  window.addEventListener("pageshow", syncClock);
   $("retry").onclick = refresh;
   route();
 }
