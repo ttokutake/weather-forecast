@@ -51,6 +51,7 @@ function fixture() {
       {
         ...structuredClone(config.expected),
         external_script_id: tag,
+        trigger_uuid: "12345678-1234-1234-1234-123456789abc",
         trigger_name: tag,
         repo_connection: {
           provider_type: "github",
@@ -162,6 +163,8 @@ for (const mode of [
   "noop",
   "disabled",
   "bad-id",
+  "replaced-before",
+  "replaced-after",
   "denied",
   "unconfirmed",
   "unrelated",
@@ -189,6 +192,10 @@ for (const mode of [
       {
         ...env,
         BUILDS_EVENT_NAME: mode === "disabled" ? "workflow_dispatch" : "push",
+        BUILDS_TRIGGER_UUID:
+          mode === "replaced-before"
+            ? "00000000-1111-2222-3333-444444444444"
+            : id,
         BUILDS_REF_PROTECTED: "true",
         BUILDS_JOB: "apply",
         BUILDS_REF: "refs/heads/main",
@@ -214,7 +221,10 @@ for (const mode of [
         if (mode === "denied") return new Response(null, { status: 403 });
         if (mode === "restore")
           payload.result[0].path_excludes = config.expected.path_excludes;
-        if (mode === "patch")
+        if (mode === "replaced-after")
+          payload.result[0].trigger_uuid =
+            "00000000-1111-2222-3333-444444444444";
+        if (mode === "patch" || mode === "replaced-after")
           payload.result[0].root_directory = config.expected.root_directory;
         return Response.json({ success: true });
       },
@@ -230,9 +240,197 @@ for (const mode of [
       noop: [0, "GET"],
       disabled: [2, ""],
       "bad-id": [2, "GET"],
+      "replaced-before": [2, "GET"],
+      "replaced-after": [2, "GET PATCH GET"],
       denied: [2, "GET PATCH"],
       unconfirmed: [1, "GET PATCH GET"],
     };
     assert.deepEqual([result.code, methods.join(" ")], expected[mode]);
   });
 }
+
+const empty = { repository: config.repository, expected: null };
+const noTag = { ...env, CLOUDFLARE_WORKER_TAG: "" };
+
+function discovery(change = () => {}) {
+  const scripts = {
+    success: true,
+    result: [
+      { id: "unrelated", tag: "c".repeat(32) },
+      { id: "weather-forecast", tag },
+    ],
+  };
+  const triggers = fixture();
+  Object.assign(triggers.result[0], {
+    build_token_uuid: "not public",
+    environment_variables: { private: "must not print" },
+  });
+  change(scripts, triggers);
+  const calls = [];
+  const request = (url, options) => {
+    calls.push([url, options.method, options.redirect]);
+    return Response.json(calls.length === 1 ? scripts : triggers);
+  };
+  return { calls, request };
+}
+
+test("first push uses two scoped GETs and exposes only the eight fields", async () => {
+  const { request, calls } = discovery();
+  const result = await checkImpl(noTag, request, false, () => null, empty, {
+    plan: true,
+  });
+  assert.deepEqual(result, {
+    code: 0,
+    message: JSON.stringify({ expected: config.expected }),
+  });
+  const base = `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/`;
+  assert.deepEqual(calls, [
+    [`${base}workers/scripts`, "GET", "error"],
+    [`${base}builds/workers/${tag}/triggers`, "GET", "error"],
+  ]);
+});
+
+for (const [name, change] of Object.entries({
+  absent: (s) => {
+    s.result.pop();
+  },
+  duplicate: (s) => {
+    s.result.push(s.result[1]);
+  },
+  partial: (s) => {
+    s.result_info = { total_pages: 2 };
+  },
+  badTag: (s) => {
+    s.result[1].tag = "../private";
+  },
+  failed: (s) => {
+    s.errors = [{ message: "private" }];
+  },
+  deletedConnection: (_, t) => {
+    t.result[0].repo_connection.deleted_on = "yesterday";
+  },
+  ambiguous: (_, t) => {
+    t.result.push(t.result[0]);
+  },
+  otherRepo: (_, t) => {
+    t.result[0].repo_connection.repo_name = "other";
+  },
+  preview: (_, t) => {
+    t.result[0].branch_includes = ["preview"];
+  },
+  missing: (_, t) => {
+    delete t.result[0].build_caching_enabled;
+  },
+  command: (_, t) => {
+    t.result[0].deploy_command = "npx wrangler deploy --var KEY:private";
+  },
+  pattern: (_, t) => {
+    t.result[0].path_excludes = ["private"];
+  },
+})) {
+  test(`discovery refuses ${name} without disclosing data`, async () => {
+    const { request, calls } = discovery(change);
+    const result = await checkImpl(noTag, request, false, () => null, empty, {
+      plan: true,
+    });
+    assert.equal(result.code, 2);
+    assert.equal(result.update, undefined);
+    assert.doesNotMatch(result.message, /private|expected|not public/);
+    assert.ok(calls.every(([, method]) => method === "GET"));
+  });
+}
+
+test("a pinned tag must match the named Worker on discovery", async () => {
+  const { request, calls } = discovery();
+  const result = await checkImpl(
+    { ...env, CLOUDFLARE_WORKER_TAG: "c".repeat(32) },
+    request,
+    false,
+    () => null,
+    empty,
+    { plan: true },
+  );
+  assert.equal(result.code, 2);
+  assert.equal(calls.length, 1);
+});
+
+test("returning to null cannot trigger discovery", async () => {
+  const { request, calls } = discovery();
+  const result = await checkImpl(noTag, request, false, () => config, empty, {
+    plan: true,
+  });
+  assert.equal(result.code, 2);
+  assert.deepEqual(calls, []);
+});
+
+const changed = structuredClone(config);
+changed.expected.build_caching_enabled = false;
+for (const [label, proposal, status] of [
+  ["match", config, 0],
+  ["mismatch", changed, 1],
+]) {
+  test(`first registration ${label}: neither PR nor push can request apply`, async () => {
+    const pr = await checkImpl(
+      noTag,
+      discovery().request,
+      false,
+      undefined,
+      empty,
+      { candidate: proposal },
+    );
+    assert.equal(pr.code, status);
+    const plan = await checkImpl(
+      noTag,
+      discovery().request,
+      false,
+      () => empty,
+      proposal,
+      { plan: true },
+    );
+    assert.equal(plan.code, status === 0 ? 0 : 2);
+    assert.equal(plan.update, undefined);
+  });
+}
+
+test("PR reports proposed fields separately from unexpected production drift", async () => {
+  const read = () => Response.json(fixture());
+  const proposal = await checkImpl(env, read, false, undefined, config, {
+    candidate: changed,
+  });
+  assert.deepEqual(proposal, {
+    code: 0,
+    message:
+      "live/main: match; main/PR: build_caching_enabled; live/PR: build_caching_enabled",
+  });
+  const drift = await checkImpl(env, read, false, undefined, changed, {
+    candidate: config,
+  });
+  assert.equal(drift.code, 1);
+  assert.match(drift.message, /live\/main: build_caching_enabled/);
+});
+
+test("plan requests apply only for changes from a verified previous declaration", async () => {
+  const { request, calls } = discovery();
+  const result = await checkImpl(noTag, request, false, () => config, changed, {
+    plan: true,
+  });
+  assert.deepEqual(result.update, {
+    account: env.CLOUDFLARE_ACCOUNT_ID,
+    tag,
+    trigger: fixture().result[0].trigger_uuid,
+  });
+  assert.deepEqual(
+    calls.map(([, method]) => method),
+    ["GET", "GET"],
+  );
+  const drift = await checkImpl(
+    env,
+    () => Response.json(fixture()),
+    false,
+    () => changed,
+    changed,
+    { plan: true },
+  );
+  assert.equal(drift.code, 2);
+  assert.equal(drift.update, undefined);
+});

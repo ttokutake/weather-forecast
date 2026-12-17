@@ -1,8 +1,9 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import repositoryConfig from "../workers-builds.json" with { type: "json" };
 
+const repository = "ttokutake/weather-forecast";
 const fields = {
   branch_includes: "patterns",
   branch_excludes: "patterns",
@@ -22,7 +23,7 @@ function valid(value, type) {
 
 export function validConfiguration(candidate) {
   return (
-    candidate?.repository === "ttokutake/weather-forecast" &&
+    candidate?.repository === repository &&
     candidate.expected != null &&
     typeof candidate.expected === "object" &&
     !Array.isArray(candidate.expected) &&
@@ -67,7 +68,67 @@ function pushBaseline(env) {
     });
   if (git("rev-parse", "HEAD").trim() !== after) throw new Error();
   git("merge-base", "--is-ancestor", before, after);
-  return JSON.parse(git("show", `${before}:workers-builds.json`));
+  if (!git("ls-tree", before, "--", "workers-builds.json")) return null;
+  const previous = JSON.parse(git("show", `${before}:workers-builds.json`));
+  if (previous === null) throw new Error();
+  return previous;
+}
+
+const identifier = /^[a-f0-9]{32}$/;
+const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const unknown = (reason) => ({ code: 2, message: `indeterminate: ${reason}` });
+const httpError = (status) =>
+  unknown(
+    Number.isInteger(status) && status >= 100 && status <= 599
+      ? `HTTP ${status}`
+      : "invalid response",
+  );
+
+async function list(request, account, token, path) {
+  const response = await request(
+    `https://api.cloudflare.com/client/v4/accounts/${account}/${path}`,
+    {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token}` },
+      redirect: "error",
+      signal: AbortSignal.timeout(20000),
+    },
+  );
+  if (response.status !== 200) return httpError(response.status);
+  const { success, result, result_info, errors } = await response.json();
+  if (
+    success !== true ||
+    !Array.isArray(result) ||
+    (errors !== undefined && (!Array.isArray(errors) || errors.length)) ||
+    !complete(result_info, result.length)
+  )
+    return unknown("invalid or incomplete response");
+  return result;
+}
+
+// Never print arbitrary shell commands or patterns in public Actions logs.
+// This allowlist only filters observed values. It supplies no defaults.
+function publishable(actual) {
+  return (
+    isDeepStrictEqual(actual.branch_includes, ["main"]) &&
+    actual.branch_excludes.length === 0 &&
+    (actual.path_includes.length === 0 ||
+      isDeepStrictEqual(actual.path_includes, ["*"])) &&
+    actual.path_excludes.length === 0 &&
+    ["", ".", "/", "./"].includes(actual.root_directory) &&
+    ["pnpm build", "pnpm run build"].includes(actual.build_command) &&
+    [
+      "npx wrangler deploy",
+      "pnpm exec wrangler deploy",
+      "pnpm wrangler deploy",
+    ].includes(actual.deploy_command)
+  );
+}
+
+function differences(left, right) {
+  return Object.keys(fields).filter(
+    (key) => !isDeepStrictEqual(left[key], right[key]),
+  );
 }
 
 export async function check(
@@ -76,36 +137,32 @@ export async function check(
   apply = false,
   loadBaseline = pushBaseline,
   config = repositoryConfig,
+  { plan = false, candidate, verifyId } = {},
 ) {
-  const unknown = (reason) => ({
-    code: 2,
-    message: `indeterminate: ${reason}`,
-  });
-  const httpError = (status) =>
-    unknown(
-      Number.isInteger(status) && status >= 100 && status <= 599
-        ? `HTTP ${status}`
-        : "invalid response",
-    );
-  if (config?.expected === null)
+  const enrolling =
+    config?.repository === repository && config.expected === null;
+  const pr = candidate !== undefined;
+  if (pr && !validConfiguration(candidate))
+    return unknown("invalid proposed production configuration");
+  if (enrolling && (apply || (!plan && !pr)))
     return unknown("production baseline not enrolled");
-  if (!validConfiguration(config))
+  if (!enrolling && !validConfiguration(config))
     return unknown("invalid production configuration");
-  const {
-    CLOUDFLARE_ACCOUNT_ID: account,
-    CLOUDFLARE_WORKER_TAG: tag,
-    CLOUDFLARE_API_TOKEN: token,
-  } = env;
+  const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token } = env;
+  let tag = env.CLOUDFLARE_WORKER_TAG;
   if (
-    ![account, tag].every(
-      (id) => typeof id === "string" && /^[a-f0-9]{32}$/.test(id),
-    ) ||
-    !token
+    typeof account !== "string" ||
+    !identifier.test(account) ||
+    !token ||
+    (tag && (typeof tag !== "string" || !identifier.test(tag))) ||
+    (apply && !tag)
   )
     return unknown("invalid input");
   if (
     apply &&
-    (env.BUILDS_EVENT_NAME !== "push" ||
+    (plan ||
+      pr ||
+      env.BUILDS_EVENT_NAME !== "push" ||
       env.BUILDS_REF_PROTECTED !== "true" ||
       env.BUILDS_JOB !== "apply" ||
       env.BUILDS_WORKFLOW_REF !==
@@ -114,57 +171,102 @@ export async function check(
   )
     return unknown("untrusted apply context");
   try {
-    const baseline = apply ? loadBaseline(env) : null;
-    if (apply && !validConfiguration(baseline))
-      return unknown("invalid baseline");
-    const response = await request(
-      `https://api.cloudflare.com/client/v4/accounts/${account}/builds/workers/${tag}/triggers`,
-      {
-        headers: { Authorization: `Bearer ${token}` },
-        redirect: "error",
-        signal: AbortSignal.timeout(20000),
-      },
-    );
-    if (response.status !== 200) return httpError(response.status);
-    const { success, result, result_info } = await response.json();
+    const baseline = apply || plan ? loadBaseline(env) : null;
+    if (enrolling && plan && baseline !== null)
+      return unknown("baseline removal refused");
+    const registered = validConfiguration(baseline);
+    if (apply && !registered) return unknown("invalid baseline");
     if (
-      success !== true ||
-      !Array.isArray(result) ||
-      !complete(result_info, result.length)
+      plan &&
+      baseline !== null &&
+      !registered &&
+      !(baseline.repository === repository && baseline.expected === null)
     )
-      return unknown("invalid response or configuration");
-    const matches = result.filter((row) => {
+      return unknown("invalid baseline");
+
+    if (enrolling || !tag) {
+      const scripts = await list(request, account, token, "workers/scripts");
+      if (!Array.isArray(scripts)) return scripts;
+      const targets = scripts.filter(
+        (row) => row.id === "weather-forecast" && row.deleted_on == null,
+      );
+      const found = targets[0]?.tag;
+      if (
+        targets.length !== 1 ||
+        typeof found !== "string" ||
+        !identifier.test(found) ||
+        (tag && tag !== found)
+      )
+        return unknown("worker mismatch");
+      tag = found;
+    }
+    const triggers = await list(
+      request,
+      account,
+      token,
+      `builds/workers/${tag}/triggers`,
+    );
+    if (!Array.isArray(triggers)) return triggers;
+    const matches = triggers.filter((row) => {
       const repo = row.repo_connection;
       return (
         row.deleted_on == null &&
         row.external_script_id === tag &&
         row.trigger_name === tag &&
+        repo?.deleted_on == null &&
         repo?.provider_type === "github" &&
-        `${repo.provider_account_name}/${repo.repo_name}` === config.repository
+        `${repo.provider_account_name}/${repo.repo_name}` === repository
       );
     });
     if (matches.length !== 1) return unknown("target mismatch");
-    if (Object.keys(config.expected).length !== Object.keys(fields).length)
-      return unknown("invalid response or configuration");
-    const drift = [];
-    for (const [field, type] of Object.entries(fields)) {
-      const expected = config.expected[field];
-      const actual = matches[0][field];
-      if (!valid(expected, type) || !valid(actual, type))
-        return unknown("invalid response or configuration");
-      if (!isDeepStrictEqual(expected, actual)) {
-        if (apply && !isDeepStrictEqual(baseline.expected[field], actual))
-          return unknown("unexpected drift");
-        drift.push(field);
-      }
+    const id = matches[0].trigger_uuid;
+    if (
+      (apply && env.BUILDS_TRIGGER_UUID !== id) ||
+      typeof id !== "string" ||
+      !uuid.test(id) ||
+      (verifyId && verifyId !== id)
+    )
+      return unknown("invalid trigger identity");
+    const actual = Object.fromEntries(
+      Object.keys(fields).map((key) => [key, matches[0][key]]),
+    );
+    if (!validConfiguration({ repository, expected: actual }))
+      return unknown("invalid live settings");
+    if (enrolling && !publishable(actual))
+      return unknown("settings outside public allowlist");
+    if (enrolling && plan) {
+      return { code: 0, message: JSON.stringify({ expected: actual }) };
     }
-    if (apply && drift.length) {
-      const id = matches[0].trigger_uuid;
-      if (
-        typeof id !== "string" ||
-        !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)
+    const expected = enrolling ? candidate.expected : config.expected;
+    const drift = differences(actual, expected);
+    if (pr) {
+      if (enrolling)
+        return drift.length
+          ? { code: 1, message: `enrollment mismatch: ${drift.join(", ")}` }
+          : { code: 0, message: "enrollment matches live settings" };
+      const proposal = differences(config.expected, candidate.expected);
+      const liveProposal = differences(actual, candidate.expected);
+      return {
+        code: drift.length ? 1 : 0,
+        message: `live/main: ${drift.join(", ") || "match"}; main/PR: ${proposal.join(", ") || "match"}; live/PR: ${liveProposal.join(", ") || "match"}`,
+      };
+    }
+    if (plan && !registered && drift.length)
+      return unknown("initial registration must match production");
+    if (
+      (apply || plan) &&
+      drift.some(
+        (field) => !isDeepStrictEqual(baseline.expected[field], actual[field]),
       )
-        return unknown("invalid response or configuration");
+    )
+      return unknown("unexpected drift");
+    if (plan && drift.length)
+      return {
+        code: 0,
+        message: `plan: ${drift.join(", ")}`,
+        update: { account, tag, trigger: id },
+      };
+    if (apply && drift.length) {
       const patch = Object.fromEntries(
         drift.map((field) => [field, config.expected[field]]),
       );
@@ -184,7 +286,9 @@ export async function check(
       if (updated.status !== 200) return httpError(updated.status);
       if ((await updated.json()).success !== true)
         return unknown("invalid response or configuration");
-      const verified = await check(env, request, false, undefined, config);
+      const verified = await check(env, request, false, undefined, config, {
+        verifyId: id,
+      });
       if (verified.code === 0)
         verified.message = `applied: ${drift.join(", ")}; ${verified.message}`;
       return verified;
@@ -205,9 +309,30 @@ if (import.meta.main) {
   try {
     if (flag === "--pr-config" && path && !extra) {
       const candidate = JSON.parse(readFileSync(path, "utf8"));
-      result = validConfiguration(candidate)
-        ? await check(process.env)
-        : { code: 2, message: "invalid proposed production configuration" };
+      result = await check(
+        process.env,
+        fetch,
+        false,
+        pushBaseline,
+        repositoryConfig,
+        { candidate },
+      );
+    } else if (flag === "--plan" && path === undefined) {
+      result = await check(
+        process.env,
+        fetch,
+        false,
+        pushBaseline,
+        repositoryConfig,
+        { plan: true },
+      );
+      if (result.update) {
+        const { account, tag, trigger } = result.update;
+        appendFileSync(
+          process.env.GITHUB_OUTPUT,
+          `account=${account}\ntag=${tag}\ntrigger=${trigger}\ndrift=true\n`,
+        );
+      }
     } else if (
       flag === undefined ||
       (flag === "--apply" && path === undefined)
@@ -215,7 +340,10 @@ if (import.meta.main) {
       result = await check(process.env, fetch, flag === "--apply");
     }
   } catch {
-    result = { code: 2, message: "invalid proposed configuration file" };
+    result = {
+      code: 2,
+      message: "cannot read configuration or write plan outputs",
+    };
   }
   const { code, message } = result ?? { code: 2, message: "invalid arguments" };
   console.log(message);
