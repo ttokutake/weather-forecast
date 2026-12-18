@@ -335,11 +335,12 @@ function start(MUNICIPALITIES: Municipality[]) {
       $("bars").append(b);
       return b;
     });
-    function select(hour: number) {
+    function select(hour: number | undefined) {
       buttons.forEach((button, h) => {
         pressed(button, h === hour);
       });
-      $("read").textContent = buttons[hour].getAttribute("aria-label");
+      $("read").textContent =
+        hour === undefined ? "" : buttons[hour].getAttribute("aria-label");
     }
     updateTime = (hour) => {
       Array.from($("periods").children).forEach((period, index) => {
@@ -347,7 +348,7 @@ function start(MUNICIPALITIES: Municipality[]) {
           period.setAttribute("aria-current", "time");
         else period.removeAttribute("aria-current");
       });
-      select(selectedHours.get(id) ?? (offset === 0 ? hour : 0));
+      select(selectedHours.get(id) ?? (offset === 0 ? hour : undefined));
     };
   }
   async function refresh() {

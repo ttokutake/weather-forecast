@@ -283,6 +283,11 @@ test("switches the complete day from one response and remembers rain per date", 
   await expect(page.locator("#high")).toHaveText("17°C");
   await expect(page.locator("#low")).toHaveText("9°C");
   await expect(page.locator("#uv")).toHaveText("弱い 1");
+  const selected = page.locator("#bars [aria-pressed=true]");
+  await expect(selected).toHaveCount(0);
+  await expect(read).toBeEmpty();
+  await page.locator("#bars button").first().tap();
+  await expect(selected).toHaveAccessibleName("0–1時 1 mm");
   await expect(read).toHaveText("0–1時 1 mm");
   await expect(page.locator("#scale")).toHaveText("上限 9 mm");
   await page.locator("#bars button").last().tap();
@@ -307,7 +312,8 @@ test("keeps tomorrow across locations on a narrow screen", async ({ page }) => {
   await page.locator("#query").fill("南アルプス市");
   await page.getByRole("button", { name: /山梨県 南アルプス市/ }).tap();
   await expect(page.locator("#place")).toContainText("南アルプス市");
-  await expect(page.locator("#read")).toHaveText("0–1時 1 mm");
+  await expect(page.locator("#bars [aria-pressed=false]")).toHaveCount(24);
+  await expect(page.locator("#read")).toBeEmpty();
   await expect(page.locator("#tomorrow")).toHaveAttribute(
     "aria-pressed",
     "true",
