@@ -32,7 +32,6 @@ svg{display:block;width:80%;max-width:84px;margin:6px auto}
 #bars button{position:relative;flex:1;padding:0;border:0;background:transparent;border-radius:3px;min-width:0}
 #bars button:hover,#bars [aria-pressed=true]{background:#e0efff}
 #bars i{position:absolute;bottom:0;left:12%;width:76%;border-radius:5px 5px 0 0;background:#247ac9}
-#bars .dry i{background:#839cb4}
 #bars span{position:absolute;bottom:0;left:0;width:100%;font-size:12px;color:#495668}
 #read{margin:14px 0 6px;font-weight:bold;color:#17558f}
 summary{cursor:pointer;font-weight:bold}select,input{width:100%;margin:6px 0 10px}
@@ -97,7 +96,7 @@ html[data-keyboard-focus] input:focus::placeholder{color:#efe4ff;opacity:1}
 </div></section>
 <section id="rain"><div class="row"><h2>1時間ごとの降水量</h2><small id="scale"></small></div>
 <div id="bars"></div><div class="row sub"><span>0時</span><span>6時</span><span>12時</span><span>18時</span><span>24時</span></div>
-<p id="read" aria-live="polite"></p><small>棒を選ぶと値を表示します。横線は0 mm、×は欠測。</small></section>
+<p id="read" aria-live="polite"></p><small>時間帯を選ぶと値を表示します。空欄は0 mm、×は欠測。</small></section>
 
 <footer>
 市区町村の代表座標を予報元の <a href="https://open-meteo.com/">Open-Meteo</a> に送信します。<br>

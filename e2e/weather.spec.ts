@@ -31,7 +31,9 @@ function twoDays() {
     hourly: {
       time: [...first.hourly.time.slice(0, 24), ...second.hourly.time],
       precipitation: [
-        ...first.hourly.precipitation,
+        ...first.hourly.precipitation.slice(0, 8),
+        null,
+        ...first.hourly.precipitation.slice(9),
         ...second.hourly.precipitation.slice(1),
       ],
       weather_code: [...Array(24).fill(0), ...Array(25).fill(61)],
@@ -67,7 +69,7 @@ test("tracks JST boundaries and selects the hour ending at the API timestamp", a
   await page.clock.fastForward(1000);
   await expect(current).toContainText("6–12時");
   await expect(page.locator("#read")).toHaveText("6–7時 0.1 mm");
-  await expect(selected.locator("i")).toHaveAttribute("style", "height:2%");
+  await expect(selected.locator("i")).toHaveAttribute("style", "height: 2%;");
   await page.clock.fastForward("06:00:00");
   await expect(current).toContainText("12–18時");
   await expect(selected).toHaveAccessibleName("12–13時 0 mm");
@@ -323,4 +325,27 @@ test("keeps tomorrow across locations on a narrow screen", async ({ page }) => {
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+});
+
+test("zero rainfall stays blank and selectable on both days", async ({
+  page,
+}) => {
+  const hours = page.locator("#bars button");
+  const read = page.locator("#read");
+  await expect(hours).toHaveCount(24);
+  await expect(hours.nth(6).locator("i")).toBeVisible();
+  await expect(hours.nth(7)).toHaveText("×");
+  await expect(hours.nth(7)).toHaveAccessibleName("7–8時 欠測");
+  for (const day of ["today", "tomorrow"]) {
+    await page.locator(`#${day}`).tap();
+    const dry = hours.nth(2);
+    await expect(dry).toHaveAccessibleName("2–3時 0 mm");
+    await expect(dry.locator("*")).toHaveCount(0);
+    await dry.tap();
+    await expect(dry).toHaveAttribute("aria-pressed", "true");
+    await expect(read).toHaveText("2–3時 0 mm");
+    await expect(dry.locator("*")).toHaveCount(0);
+    await hours.nth(3).press("Enter");
+    await expect(read).toHaveText("3–4時 0 mm");
+  }
 });
