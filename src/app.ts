@@ -322,12 +322,12 @@ function start(MUNICIPALITIES: Municipality[]) {
       const b = document.createElement("button");
       const value = `${h}–${h + 1}時　${finite(n) ? `${n} mm` : "欠測"}`;
       b.setAttribute("aria-label", value);
-      b.innerHTML = finite(n)
-        ? '<i style="height:' +
-          (n === 0 ? "2px" : `${(n / cap) * 100}%`) +
-          '"></i>'
-        : "<span>×</span>";
-      if (n === 0) b.className = "dry";
+      if (!finite(n)) b.innerHTML = "<span>×</span>";
+      else if (n > 0) {
+        const bar = document.createElement("i");
+        bar.style.height = `${(n / cap) * 100}%`;
+        b.append(bar);
+      }
       b.onclick = () => {
         selectedHours.set(id, h);
         select(h);
