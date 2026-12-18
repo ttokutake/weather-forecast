@@ -260,6 +260,14 @@ function start(MUNICIPALITIES: Municipality[]) {
   }
   const selectedHours = new Map<string, number>();
   let displayDay = "";
+  let offset = 0;
+  function chooseDay(value: number) {
+    if (offset === value && displayDay === forecastDay(Date.now())) return;
+    offset = value;
+    void refresh();
+  }
+  $("today").onclick = () => chooseDay(0);
+  $("tomorrow").onclick = () => chooseDay(1);
   let timer: number;
   let updateTime: ((hour: number) => void) | undefined;
   function syncClock() {
@@ -335,11 +343,11 @@ function start(MUNICIPALITIES: Municipality[]) {
     }
     updateTime = (hour) => {
       Array.from($("periods").children).forEach((period, index) => {
-        if (index === Math.floor(hour / 6))
+        if (offset === 0 && index === Math.floor(hour / 6))
           period.setAttribute("aria-current", "time");
         else period.removeAttribute("aria-current");
       });
-      select(selectedHours.get(id) ?? hour);
+      select(selectedHours.get(id) ?? (offset === 0 ? hour : 0));
     };
   }
   async function refresh() {
@@ -347,22 +355,21 @@ function start(MUNICIPALITIES: Municipality[]) {
       i = slot === 2 ? dest : prefs[slot];
     const row = place(i),
       [, , , , latitude, longitude, pointLabel] = row;
-    const startedAt = Date.now(),
-      now = new Date(startedAt + 9 * 3600000);
-    const day = forecastDay(startedAt),
-      next = forecastDay(startedAt, 1);
-    if (displayDay !== day) selectedHours.clear();
+    const startedAt = Date.now();
+    const day = forecastDay(startedAt);
+    if (displayDay && displayDay !== day) {
+      selectedHours.clear();
+      offset = 0;
+    }
     displayDay = day;
+    const target = forecastDay(startedAt, offset);
+    const date = new Date(target);
     updateTime = undefined;
     $("periods").replaceChildren();
+    pressed($("today"), offset === 0);
+    pressed($("tomorrow"), offset === 1);
     $("date").textContent =
-      "今日　" +
-      (now.getUTCMonth() + 1) +
-      "月" +
-      now.getUTCDate() +
-      "日（" +
-      "日月火水木金土"[now.getUTCDay()] +
-      "）";
+      `${date.getUTCMonth() + 1}月${date.getUTCDate()}日（${"日月火水木金土"[date.getUTCDay()]}）`;
     $("place").textContent = placeLabel(row);
     $("point-label").textContent = pointLabel ?? "";
     $("forecast").hidden = $("rain").hidden = $("retry").hidden = true;
@@ -372,21 +379,22 @@ function start(MUNICIPALITIES: Municipality[]) {
         latitude: String(latitude),
         longitude: String(longitude),
         timezone: "Asia/Tokyo",
-        forecast_days: "2",
+        forecast_days: "3",
         hourly: "precipitation,weather_code",
         daily: "temperature_2m_max,temperature_2m_min,uv_index_max",
       });
       const { forecast: result, retrievedAt } = await loadForecast(
         `https://api.open-meteo.com/v1/forecast?${params}`,
         day,
-        next,
+        forecastDay(startedAt, 1),
+        { day: target, next: forecastDay(startedAt, offset + 1) },
       );
       if (token !== version) return;
       if (forecastDay(Date.now()) !== day) {
         void refresh();
         return;
       }
-      render(result, i);
+      render(result, `${i}:${target}`);
       $("forecast").hidden = $("rain").hidden = false;
       $("status").textContent =
         "Open-Meteo の予報 ｜ " +

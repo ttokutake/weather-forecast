@@ -44,14 +44,31 @@ export function createForecastLoader({
     }
   }
 
-  return async function loadForecast(url: string, day: string, next: string) {
+  let recent: Entry | undefined;
+  const pending = new Map<string, Promise<unknown>>();
+  async function fetchData(url: string) {
+    const response = await request(url);
+    if (!response.ok) throw new Error("Forecast request failed");
+    return response.json();
+  }
+  return async function loadForecast(
+    url: string,
+    day: string,
+    next: string,
+    selection = { day, next },
+  ) {
     const id = JSON.stringify([url, day, next]);
     const now = clock();
     if (forecastDay(now) === day) {
-      const entry = readStorage(now).find((entry) => entry.id === id);
+      const entry =
+        recent?.id === id &&
+        recent.at <= now &&
+        now - recent.at < FORECAST_CACHE_TTL
+          ? recent
+          : readStorage(now).find((entry) => entry.id === id);
       if (entry) {
         try {
-          const forecast = decode(entry.data, day, next);
+          const forecast = decode(entry.data, selection.day, selection.next);
           return { forecast, retrievedAt: entry.at };
         } catch {
           // A broken local copy should not prevent a new request.
@@ -59,20 +76,23 @@ export function createForecastLoader({
       }
     }
 
-    const response = await request(url);
-    if (!response.ok) throw new Error("Forecast request failed");
-    const data = await response.json();
-    const forecast = decode(data, day, next);
+    let response = pending.get(id);
+    if (!response) {
+      response = fetchData(url).finally(() => {
+        pending.delete(id);
+      });
+      pending.set(id, response);
+    }
+    const data = await response;
+    const forecast = decode(data, selection.day, selection.next);
     const retrievedAt = clock();
     if (forecastDay(retrievedAt) === day) {
+      recent = { id, at: retrievedAt, data };
       try {
         const others = readStorage(retrievedAt).filter(
           (entry) => entry.id !== id,
         );
-        const latest = [{ id, at: retrievedAt, data }, ...others].slice(
-          0,
-          FORECAST_CACHE_LIMIT,
-        );
+        const latest = [recent, ...others].slice(0, FORECAST_CACHE_LIMIT);
         getStorage().setItem(FORECAST_CACHE_KEY, JSON.stringify(latest));
       } catch {
         // Storage is optional; live forecasts still work when it is unavailable.

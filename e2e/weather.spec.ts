@@ -24,12 +24,32 @@ function forecast(day: string, next: string, rain: Record<number, number>) {
 }
 
 const api = "https://api.open-meteo.com/**";
+function twoDays() {
+  const first = forecast("2026-12-15", "2026-12-16", { 6: 2.5, 7: 0.1, 24: 3 });
+  const second = forecast("2026-12-16", "2026-12-17", { 1: 1, 24: 8.5 });
+  return {
+    hourly: {
+      time: [...first.hourly.time.slice(0, 24), ...second.hourly.time],
+      precipitation: [
+        ...first.hourly.precipitation,
+        ...second.hourly.precipitation.slice(1),
+      ],
+      weather_code: [...Array(24).fill(0), ...Array(25).fill(61)],
+    },
+    daily: {
+      time: ["2026-12-15", "2026-12-16"],
+      temperature_2m_max: [23, 17],
+      temperature_2m_min: [12, 9],
+      uv_index_max: [3, 1],
+    },
+  };
+}
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-15T05:58:00+09:00") });
   await page.clock.pauseAt(new Date("2026-12-15T05:59:59+09:00"));
   await page.route(api, (route) =>
     route.fulfill({
-      json: forecast("2026-12-15", "2026-12-16", { 6: 2.5, 7: 0.1, 24: 3 }),
+      json: twoDays(),
     }),
   );
   await page.goto("/");
@@ -102,7 +122,11 @@ test("keeps a manual choice across cached renders and fresh forecasts for that p
 test("drops yesterday's selection on resume and hides stale data until retry", async ({
   page,
 }) => {
+  await page.locator("#tomorrow").tap();
   await page.locator("#bars button").last().tap();
+  await page.route(api, (route) => route.fulfill({ status: 503 }), {
+    times: 1,
+  });
   await page.clock.setSystemTime(new Date("2026-12-16T00:00:00+09:00"));
   await page.evaluate(() =>
     document.dispatchEvent(new Event("visibilitychange")),
@@ -236,4 +260,61 @@ test("keeps weather and municipality attribution in the mobile footer", async ({
   await expect(footer).not.toContainText(
     /日本時間|開発版|表示は予報です|地理院地図/,
   );
+});
+
+test("switches the complete day from one response and remembers rain per date", async ({
+  page,
+}) => {
+  const today = page.locator("#today"),
+    tomorrow = page.locator("#tomorrow");
+  const read = page.locator("#read");
+  await page.locator("#bars button").last().tap();
+  await expect(read).toHaveText("23–24時 3 mm");
+  const requests: string[] = [];
+  page.on("request", (req) => {
+    if (req.url().startsWith("https://api.open-meteo.com/"))
+      requests.push(req.url());
+  });
+  await tomorrow.tap();
+  await expect(tomorrow).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#date")).toContainText("12月16日");
+  await expect(page.locator("#periods [aria-current]")).toHaveCount(0);
+  await expect(page.locator("#periods b")).toHaveText(["雨", "雨", "雨", "雨"]);
+  await expect(page.locator("#high")).toHaveText("17°C");
+  await expect(page.locator("#low")).toHaveText("9°C");
+  await expect(page.locator("#uv")).toHaveText("弱い 1");
+  await expect(read).toHaveText("0–1時 1 mm");
+  await expect(page.locator("#scale")).toHaveText("上限 9 mm");
+  await page.locator("#bars button").last().tap();
+  await expect(read).toHaveText("23–24時 8.5 mm");
+  await today.tap();
+  await expect(read).toHaveText("23–24時 3 mm");
+  await tomorrow.tap();
+  await expect(read).toHaveText("23–24時 8.5 mm");
+  await page.reload();
+  await expect(today).toHaveAttribute("aria-pressed", "true");
+  await expect(read).toHaveText("5–6時 2.5 mm");
+  expect(requests).toHaveLength(0);
+});
+
+test("keeps tomorrow across locations on a narrow screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator("#tomorrow").tap();
+  await page.locator("#work-tab").tap();
+  await expect(page.locator("#place")).toContainText("新宿区");
+  await expect(page.locator("#high")).toHaveText("17°C");
+  await page.locator("#search").tap();
+  await page.locator("#query").fill("南アルプス市");
+  await page.getByRole("button", { name: /山梨県 南アルプス市/ }).tap();
+  await expect(page.locator("#place")).toContainText("南アルプス市");
+  await expect(page.locator("#read")).toHaveText("0–1時 1 mm");
+  await expect(page.locator("#tomorrow")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
 });
