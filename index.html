@@ -16,6 +16,11 @@ section,details,.panel{background:white;border-radius:21px;padding:18px;margin-t
 .hero{background:linear-gradient(130deg,#d2eaff,#eefaff 72%,#fff6db);padding:20px 14px}
 h1,h2,p{margin:0}h1{font-size:25px}h2{font-size:17px}small,footer,.sub{font-size:13px;color:#425e77}
 .tag{background:#fff6d7;color:#7a4900;border-radius:8px;padding:4px 9px;font-size:13px}
+.day-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.days{display:flex;border:0;margin:0;background:#ffffffb8;padding:3px;border-radius:15px}
+.days button{min-width:62px;padding:6px 12px;border:0;border-radius:12px}
+.days button[aria-pressed=false]{background:transparent;color:#254c70}
+#date{font-size:14px;color:#274966}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;margin:24px -6px}
 .grid [aria-current=time]{margin:-9px 0;padding:9px 0;background:#ffffff9e;border-radius:14px;box-shadow:inset 0 0 0 1px #337fc280}
 .grid [aria-current=time] small{color:#154c87;font-weight:bold}
@@ -77,7 +82,13 @@ html[data-keyboard-focus] input:focus::placeholder{color:#efe4ff;opacity:1}
 <p id="status" role="status"></p>
 <script>if(location.protocol==="file:") document.getElementById("status").textContent="pnpm dev を実行して http://127.0.0.1:8787/ を開いてください。";</script><button id="retry" type="button" hidden>再試行</button>
 <section class="hero">
-<div class="row"><small id="date"></small></div>
+<div class="day-row">
+<fieldset class="days" aria-label="予報日">
+<button type="button" id="today" aria-pressed="true">今日</button>
+<button type="button" id="tomorrow" aria-pressed="false">明日</button>
+</fieldset>
+<small id="date" aria-live="polite"></small>
+</div>
 <!-- biome-ignore lint/a11y/useHeadingContent: The selected place is inserted by app.ts after the municipality list loads. -->
 <h1 id="place" tabindex="-1"></h1><p id="point-label" class="sub"></p>
 <div id="forecast">

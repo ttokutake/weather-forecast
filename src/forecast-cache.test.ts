@@ -152,3 +152,37 @@ test("at most eight forecasts are stored, and future timestamps are ignored", as
   f.map.set(cache, JSON.stringify(entries));
   assert.equal((await f.loader()(`${placeA}8`, day, next)).forecast.max, 10);
 });
+
+test("today and tomorrow share a pending request and its result without storage", async () => {
+  let count = 0;
+  const load = createForecastLoader({
+    clock: () => start,
+    getStorage: () => {
+      throw new Error("Storage disabled");
+    },
+    decode: decodeForecast,
+    request: async () => {
+      count++;
+      return {
+        ok: true,
+        json: async () => ({
+          daily: { time: [day, next], temperature_2m_max: [25, 18] },
+          hourly: {
+            time: [`${day}T00:00`, `${next}T00:00`, `${later}T00:00`],
+            weather_code: [0, 3, 1],
+            precipitation: [0, 2, 7],
+          },
+        }),
+      };
+    },
+  });
+  const [today, tomorrow] = await Promise.all([
+    load(placeA, day, next),
+    load(placeA, day, next, { day: next, next: later }),
+  ]);
+  assert.equal(today.forecast.mm[23], 2);
+  assert.equal(tomorrow.forecast.mm[23], 7);
+  assert.equal(tomorrow.forecast.max, 18);
+  assert.deepEqual(await load(placeA, day, next), today);
+  assert.equal(count, 1);
+});
