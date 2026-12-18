@@ -137,10 +137,10 @@ function start(MUNICIPALITIES: Municipality[]) {
     $("settings-query").value = "";
     $("settings-query").setAttribute(
       "aria-label",
-      i === 0 ? "普段の地点を検索" : "職場の地点を検索",
+      i === 0 ? "自宅の地点を検索" : "職場の地点を検索",
     );
     $("settings-query").placeholder =
-      i === 0 ? "普段の地点を検索" : "職場の地点を検索";
+      i === 0 ? "自宅の地点を検索" : "職場の地点を検索";
     settingsFilter();
     $("settings-query").focus();
   }

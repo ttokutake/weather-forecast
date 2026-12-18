@@ -148,14 +148,14 @@ test("drops yesterday's selection on resume and hides stale data until retry", a
   await expect(page.locator("#scale")).toHaveText("上限 5 mm");
 });
 
-test("shows weather and switches destinations without overwriting the usual place", async ({
+test("shows weather and switches destinations without overwriting the home location", async ({
   page,
 }) => {
   const nav = page.getByRole("navigation", { name: "地点表示" });
-  const usual = nav.getByRole("button", { name: "普段" });
+  const home = nav.getByRole("button", { name: "自宅" });
   const office = nav.getByRole("button", { name: "職場" });
   const search = nav.getByRole("button", { name: "行き先検索" });
-  await expect(usual).toHaveAttribute("aria-pressed", "true");
+  await expect(home).toHaveAttribute("aria-pressed", "true");
   await expect(
     page.getByRole("heading", { name: /東京都 府中市/ }),
   ).toBeVisible();
@@ -178,21 +178,21 @@ test("shows weather and switches destinations without overwriting the usual plac
     page.getByRole("heading", { name: "広島県 府中市", exact: true }),
   ).toBeVisible();
   await expect(search).toHaveAttribute("aria-pressed", "true");
-  await usual.tap();
+  await home.tap();
   await expect(
     page.getByRole("heading", { name: /東京都 府中市/ }),
   ).toBeVisible();
 });
 
-test("persists the usual place and leaves a cancelled office change unsaved", async ({
+test("persists the home location and leaves a cancelled office change unsaved", async ({
   page,
 }) => {
   const settings = page.getByRole("button", { name: "地点設定" });
   const dialog = page.getByRole("dialog", { name: "地点設定" });
   await settings.tap();
-  await dialog.getByRole("button", { name: "普段の地点を変更" }).tap();
+  await dialog.getByRole("button", { name: "自宅の地点を変更" }).tap();
   await dialog
-    .getByRole("searchbox", { name: "普段の地点を検索" })
+    .getByRole("searchbox", { name: "自宅の地点を検索" })
     .fill("福岡県那珂川市");
   await dialog
     .getByRole("button", { name: "福岡県 那珂川市", exact: true })
