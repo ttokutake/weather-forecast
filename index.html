@@ -70,7 +70,7 @@ html[data-keyboard-focus] input:focus::placeholder{color:#efe4ff;opacity:1}
 </style>
 <main>
 <header><strong>🌤️ 天気予報</strong><button id="settings-open" type="button">地点設定</button></header>
-<nav aria-label="地点表示"><button id="home" type="button">普段</button><button id="work-tab" type="button">職場</button><button id="search" type="button">行き先検索</button></nav>
+<nav aria-label="地点表示"><button id="home" type="button">自宅</button><button id="work-tab" type="button">職場</button><button id="search" type="button">行き先検索</button></nav>
 <div id="destination-page" hidden>
 <section aria-labelledby="destination-title">
 <div class="row"><h1 id="destination-title">行き先検索</h1></div>
@@ -107,8 +107,8 @@ html[data-keyboard-focus] input:focus::placeholder{color:#efe4ff;opacity:1}
 <div id="settings-feedback"><p id="settings-status" role="status" aria-atomic="true"></p><button id="settings-dismissible" type="button" hidden>閉じる</button></div><dialog id="location-settings" aria-labelledby="settings-title">
 <form id="settings-form">
 <h2 id="settings-title">地点設定</h2>
-<p class="sub">予報画面の「普段」「職場」で開く地点を選びます。</p>
-<div class="row setting-row"><div><small>普段</small><p id="usual-name"></p></div><button type="button" id="usual-edit" aria-label="普段の地点を変更">変更</button></div>
+<p class="sub">予報画面の「自宅」「職場」で開く地点を選びます。</p>
+<div class="row setting-row"><div><small>自宅</small><p id="usual-name"></p></div><button type="button" id="usual-edit" aria-label="自宅の地点を変更">変更</button></div>
 <div class="row setting-row"><div><small>職場</small><p id="office-name"></p></div><button type="button" id="office-edit" aria-label="職場の地点を変更">変更</button></div>
 <div id="settings-search" hidden><input type="search" id="settings-query"><p id="settings-search-status" class="sub" role="status"></p><div id="settings-list"></div></div>
 <div class="row settings-actions"><button id="settings-cancel" type="button">キャンセル</button><button type="submit">保存</button></div>
