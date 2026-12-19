@@ -349,3 +349,55 @@ test("zero rainfall stays blank and selectable on both days", async ({
     await expect(read).toHaveText("3–4時 0 mm");
   }
 });
+
+test("shows brief rain, snow, lightning and mixed symbols with missing hours", async ({
+  page,
+}) => {
+  const data = twoDays();
+  data.hourly.weather_code.splice(
+    0,
+    24,
+    3,
+    61,
+    3,
+    3,
+    3,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0,
+    71,
+    95,
+    3,
+    3,
+    3,
+    3,
+    3,
+    61,
+    71,
+    95,
+    3,
+    3,
+    null,
+  );
+  await page.route(api, (route) => route.fulfill({ json: data }));
+  await page.locator("#work-tab").tap();
+  const cards = page.locator("#periods > div");
+  await expect(cards.locator("b")).toHaveText([
+    "曇り時々雨",
+    "晴れ時々雪",
+    "曇り時々雷雨",
+    "雨・雪・雷雨時々曇り",
+  ]);
+  for (const [i, kind] of ["雨", "雪", "雷雨"].entries()) {
+    await expect(
+      cards.nth(i).locator(`[data-weather="${kind}"] path`),
+    ).toBeVisible();
+    await expect(
+      cards.last().locator(`[data-weather="${kind}"] path`),
+    ).toBeVisible();
+  }
+  await expect(cards.last()).toContainText("一部欠測");
+});
