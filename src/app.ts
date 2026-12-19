@@ -7,6 +7,7 @@ import {
   loadPlaces,
   type Municipality,
 } from "./locations";
+import { period } from "./period";
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Tab")
@@ -208,55 +209,32 @@ function start(MUNICIPALITIES: Municipality[]) {
   };
 
   const finite = (n: number | null): n is number => Number.isFinite(n);
-  function condition(c: number | null) {
-    if (!finite(c)) return "欠測";
-    if (c <= 1) return "晴れ";
-    if (c <= 3) return "曇り";
-    if (c <= 48) return "霧";
-    if (c >= 95) return "雷雨";
-    return (c >= 71 && c <= 77) || c === 85 || c === 86 ? "雪" : "雨";
-  }
-  function period(a: Forecast["codes"]) {
-    const labels = a.map(condition);
-    const common = (items: string[]) =>
-      items
-        .slice()
-        .sort(
-          (x, y) =>
-            items.filter((v) => v === y).length -
-            items.filter((v) => v === x).length,
-        )[0];
-    const first = common(labels.slice(0, 3)),
-      last = common(labels.slice(3));
-    return labels.every((x) => x === "欠測")
-      ? "欠測"
-      : labels.includes("欠測")
-        ? "一部欠測"
-        : first === last
-          ? first
-          : `${first}→${last}`;
-  }
-  function icon(label: string) {
+  function icon({ base, phenomena }: ReturnType<typeof period>) {
     const sun =
       '<circle cx="36" cy="30" r="21" fill="#ffb638"/><circle cx="36" cy="30" r="26" stroke="#ffc659" stroke-width="2" fill="none"/>';
     const cloud =
       '<path d="M17 44a12 12 0 0 1 0-24 18 18 0 0 1 35-1 13 13 0 0 1 2 25Z" fill="#849eb9"/><path d="M12 43a10 10 0 1 1 9-18 14 14 0 0 1 26 1 9 9 0 1 1 4 17Z" fill="white"/>';
-    const drops =
-      '<path d="M23 49l-4 8m18-8-4 8m18-8-4 8" stroke="#287dc8" stroke-width="4" stroke-linecap="round"/>';
-    return (
-      '<svg aria-hidden="true" viewBox="0 0 72 62">' +
-      (label === "晴れ"
-        ? sun
-        : label.includes("欠測")
-          ? ""
-          : cloud +
-            (/雨/.test(label)
-              ? drops
-              : label === "雪"
-                ? '<text x="26" y="59">❄</text>'
-                : "")) +
-      "</svg>"
-    );
+    const marks = {
+      雨: '<path d="M-5 -5l-4 10M2 -5l-4 10M9 -5L5 5" stroke="#2176c5" stroke-width="3.5" stroke-linecap="round"/>',
+      雪: '<path d="M0 -8V8M-7 -4L7 4M7 -4L-7 4M-3 -6L0 -4L3 -6M-3 6L0 4L3 6" stroke="#247fac" stroke-width="2.4" stroke-linecap="round" fill="none"/>',
+      雷雨: '<path d="M-2 -11H8L2 -2H8L-7 10L-3 1H-9Z" fill="#ffbc22" stroke="#a96200" stroke-linejoin="round" stroke-width="1.4"/>',
+    };
+    const sky =
+      base === "晴れ"
+        ? phenomena.length
+          ? `<g transform="translate(29 -2) scale(.66)">${sun}</g>`
+          : sun
+        : "";
+    const fog =
+      base === "霧"
+        ? '<path d="M15 32H57M21 39H51" stroke="#73899f" stroke-width="3" stroke-linecap="round"/>'
+        : "";
+    const showCloud = phenomena.length > 0 || base === "曇り" || base === "霧";
+    const symbols = phenomena.map((kind, i) => {
+      const x = 36 + (i - (phenomena.length - 1) / 2) * 22;
+      return `<g data-weather="${kind}" transform="translate(${x} 51)">${marks[kind]}</g>`;
+    });
+    return `<svg aria-hidden="true" viewBox="0 0 72 62">${sky}${showCloud ? cloud : ""}${fog}${symbols.join("")}</svg>`;
   }
   const selectedHours = new Map<string, number>();
   let displayDay = "";
@@ -285,17 +263,19 @@ function start(MUNICIPALITIES: Municipality[]) {
   function render({ max, min, uv, codes, mm }: Forecast, id: string) {
     $("periods").innerHTML = [0, 6, 12, 18]
       .map((h) => {
-        const label = period(codes.slice(h, h + 6));
+        const summary = period(codes.slice(h, h + 6));
         return (
           "<div><small>" +
           h +
           "–" +
           (h + 6) +
           "時</small>" +
-          icon(label.split("→").pop() ?? label) +
+          icon(summary) +
           "<b>" +
-          label +
-          "</b></div>"
+          summary.label.replace("雷雨", "<span>雷雨</span>") +
+          "</b>" +
+          (summary.partial ? "<small>一部欠測</small>" : "") +
+          "</div>"
         );
       })
       .join("");
