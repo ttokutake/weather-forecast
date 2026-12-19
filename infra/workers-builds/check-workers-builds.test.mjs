@@ -422,7 +422,7 @@ test("plan requests apply only for changes from a verified previous declaration"
   assert.equal(drift.update, undefined);
 });
 
-test("only an unchanged declaration may migrate from the old Git path", async (t) => {
+test("plan reads the preceding declaration and skips unchanged settings", async (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "weather-builds-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const git = (...args) =>
@@ -445,9 +445,9 @@ test("only an unchanged declaration may migrate from the old Git path", async (t
   const path = "infra/workers-builds/workers-builds.json";
   const baseline = (before, after) =>
     pushBaseline({ BUILDS_BEFORE_SHA: before, GITHUB_SHA: after }, cwd);
-  const old = commit("workers-builds.json", config);
   mkdirSync(join(cwd, "infra/workers-builds"), { recursive: true });
-  const moved = commit(path, config);
+  const initial = commit(path, config);
+  const unchanged = commit("other.json", {});
   const calls = [];
   const result = await checkImpl(
     env,
@@ -456,16 +456,15 @@ test("only an unchanged declaration may migrate from the old Git path", async (t
       return Response.json(fixture());
     },
     false,
-    () => baseline(old, moved),
+    () => baseline(initial, unchanged),
     config,
     { plan: true },
   );
   assert.deepEqual(result, { code: 0, message: "match: 8 fields" });
   assert.deepEqual(calls, ["GET"]);
   const edited = commit(path, changed);
-  assert.throws(() => baseline(old, edited));
-  assert.throws(() => baseline(old, moved));
-  assert.deepEqual(baseline(moved, edited), config);
+  assert.throws(() => baseline(initial, unchanged));
+  assert.deepEqual(baseline(unchanged, edited), config);
   const restored = commit(path, config);
   assert.deepEqual(baseline(edited, restored), changed);
   const invalid = commit(path, null);
