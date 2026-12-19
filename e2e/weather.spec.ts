@@ -162,6 +162,7 @@ test("shows weather and switches destinations without overwriting the home locat
     page.getByRole("heading", { name: /東京都 府中市/ }),
   ).toBeVisible();
   await expect(page.getByText("23°C")).toBeVisible();
+  await expect(page.locator("#uv")).toHaveText("中 3");
   await expect(
     page.getByRole("button", { name: /5.6時.*2\.5 mm/ }),
   ).toBeVisible();
