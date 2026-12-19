@@ -263,7 +263,7 @@ function start(MUNICIPALITIES: Municipality[]) {
   function render({ max, min, uv, codes, mm }: Forecast, id: string) {
     $("periods").innerHTML = [0, 6, 12, 18]
       .map((h) => {
-        const summary = period(codes.slice(h, h + 6));
+        const summary = period(codes.slice(h, h + 7));
         return (
           "<div><small>" +
           h +

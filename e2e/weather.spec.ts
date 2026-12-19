@@ -357,7 +357,7 @@ test("shows brief rain, snow, lightning and mixed symbols with missing hours", a
   const data = twoDays();
   data.hourly.weather_code.splice(
     0,
-    24,
+    25,
     3,
     61,
     3,
@@ -369,13 +369,14 @@ test("shows brief rain, snow, lightning and mixed symbols with missing hours", a
     0,
     0,
     0,
+    0,
     71,
+    3,
+    3,
+    3,
+    3,
+    3,
     95,
-    3,
-    3,
-    3,
-    3,
-    3,
     61,
     71,
     95,
@@ -401,4 +402,27 @@ test("shows brief rain, snow, lightning and mixed symbols with missing hours", a
     ).toBeVisible();
   }
   await expect(cards.last()).toContainText("一部欠測");
+});
+
+test("06:00 and next midnight rain match the preceding bars and cards", async ({
+  page,
+}) => {
+  const data = twoDays();
+  data.hourly.weather_code.fill(3);
+  data.hourly.precipitation.fill(0);
+  for (const h of [6, 24, 48]) {
+    data.hourly.weather_code[h] = 61;
+    data.hourly.precipitation[h] = 1;
+  }
+  await page.route(api, (route) => route.fulfill({ json: data }));
+  await page.locator("#work-tab").tap();
+  const cards = page.locator("#periods b");
+  await expect(cards).toHaveText(["曇り時々雨", "曇り", "曇り", "曇り時々雨"]);
+  const bars = page.locator("#bars button");
+  await expect(bars.nth(5)).toHaveAccessibleName("5–6時 1 mm");
+  await expect(bars.last()).toHaveAccessibleName("23–24時 1 mm");
+  await page.locator("#tomorrow").tap();
+  await expect(cards).toHaveText(["曇り", "曇り", "曇り", "曇り時々雨"]);
+  await expect(bars.first()).toHaveAccessibleName("0–1時 0 mm");
+  await expect(bars.last()).toHaveAccessibleName("23–24時 1 mm");
 });

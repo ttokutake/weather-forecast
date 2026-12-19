@@ -30,7 +30,10 @@ export function decodeForecast(data: unknown, day: string, next: string) {
     max: read(d.temperature_2m_max, j),
     min: read(d.temperature_2m_min, j),
     uv: read(d.uv_index_max, j),
-    codes: hours.map((i) => read(h.weather_code, byTime.get(clock(i)))),
+    codes: [
+      ...hours.map((i) => read(h.weather_code, byTime.get(clock(i)))),
+      read(h.weather_code, byTime.get(`${next}T00:00`)),
+    ],
     mm: hours.map((i) =>
       read(
         h.precipitation,
