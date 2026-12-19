@@ -46,23 +46,32 @@ function common(items: string[]) {
   )[0];
 }
 
+// Seven timestamps bound six hours. Sky conditions are instantaneous,
+// precipitation codes describe the hour ending at each timestamp.
 export function period(codes: (number | null)[]) {
-  const known = codes.map(condition).filter((x) => x !== null);
-  const partial = known.length > 0 && known.length < codes.length;
+  const samples = codes.map(condition);
+  const sky = samples
+    .slice(0, 6)
+    .map((x) => (x === "晴れ" || x === "曇り" || x === "霧" ? x : null));
+  const wet = samples
+    .slice(1, 7)
+    .filter((x) => x === "雨" || x === "雪" || x === "雷雨");
   const phenomena = (["雨", "雪", "雷雨"] as const).filter((x) =>
-    known.includes(x),
+    wet.includes(x),
   );
-  const dry = known.filter((x) => x === "晴れ" || x === "曇り" || x === "霧");
-  let base = common(dry);
+  const dry = sky.filter((x) => x !== null);
+  const missing = samples.includes(null) || samples.length < 7;
+  const partial = missing && (dry.length > 0 || wet.length > 0);
+  let base = common(wet.length === 6 ? [] : dry);
   let label = base ?? "欠測";
   if (phenomena.length) {
-    const wet = phenomena.join("・");
-    if (!base) label = wet;
-    else if (dry.length >= known.length / 2) label = base + "時々" + wet;
-    else label = wet + "時々" + base;
-  } else if (!partial && known.length) {
-    const first = common(known.slice(0, 3));
-    base = common(known.slice(3));
+    const kinds = phenomena.join("・");
+    if (!base) label = kinds;
+    else if (wet.length <= dry.length) label = base + "時々" + kinds;
+    else label = kinds + "時々" + base;
+  } else if (!partial && dry.length) {
+    const first = common(sky.slice(0, 3).filter((x) => x !== null));
+    base = common(sky.slice(3).filter((x) => x !== null));
     label = first === base ? base : first + "→" + base;
   }
   return { base, phenomena, label, partial };

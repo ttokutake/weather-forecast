@@ -34,10 +34,14 @@ test("amounts use the next hour and include the year boundary", () => {
   assert.equal(out.mm[15], 16);
   assert.equal(out.mm[23], 24);
 });
-test("weather codes use the start hour, not precipitation's end hour", () => {
+test("weather codes include next midnight for the final precipitation interval", () => {
   const out = decodeForecast(sample(), day, next);
   assert.equal(out.codes[0], 100);
   assert.equal(out.codes[23], 123);
+  assert.equal(out.codes[24], 124);
+  const data = sample();
+  data.hourly.time.pop();
+  assert.equal(decodeForecast(data, day, next).codes[24], null);
 });
 test("zero is distinct from missing and invalid values", () => {
   const data = sample();
