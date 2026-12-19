@@ -456,3 +456,59 @@ test("shows compact UV levels at each boundary and preserves missing values", as
     await expect(page.locator("#uv")).toHaveText(expected);
   }
 });
+
+test("orders changing skies and layers occasional conditions", async ({
+  page,
+}) => {
+  const data = twoDays();
+  data.hourly.weather_code.fill(0);
+  data.hourly.weather_code.splice(
+    0,
+    24,
+    0,
+    0,
+    0,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0,
+    3,
+    0,
+    0,
+    0,
+    3,
+    3,
+    61,
+    3,
+    3,
+    3,
+  );
+  await page.route(api, (route) => route.fulfill({ json: data }));
+  await page.locator("#work-tab").tap();
+  await expect(page.locator("#periods b")).toHaveText([
+    "晴れ→曇り",
+    "曇り→晴れ",
+    "晴れ時々曇り",
+    "曇り時々雨",
+  ]);
+  const icons = page.locator("#periods svg");
+  for (const [i, kind] of ["晴れ", "曇り"].entries()) {
+    await expect(icons.nth(i).locator("g").first()).toHaveAttribute(
+      "data-sky",
+      kind,
+    );
+    await expect(icons.nth(i).locator(":scope > path")).toHaveCount(1);
+  }
+  await expect(icons.nth(2).locator(":scope > path")).toHaveCount(0);
+  await expect(icons.last().locator('[data-weather="雨"] path')).toBeVisible();
+  await page.locator("#tomorrow").tap();
+  await expect(page.locator("#periods b")).toHaveText(Array(4).fill("晴れ"));
+  await expect(icons.locator("circle")).toHaveCount(8);
+});

@@ -62,7 +62,8 @@ export function period(codes: (number | null)[]) {
   const dry = sky.filter((x) => x !== null);
   const missing = samples.includes(null) || samples.length < 7;
   const partial = missing && (dry.length > 0 || wet.length > 0);
-  let base = common(wet.length === 6 ? [] : dry);
+  let pair: { first: string; second: string; later: boolean } | undefined;
+  const base = common(wet.length === 6 ? [] : dry);
   let label = base ?? "欠測";
   if (phenomena.length) {
     const kinds = phenomena.join("・");
@@ -70,9 +71,20 @@ export function period(codes: (number | null)[]) {
     else if (wet.length <= dry.length) label = base + "時々" + kinds;
     else label = kinds + "時々" + base;
   } else if (!partial && dry.length) {
-    const first = common(sky.slice(0, 3).filter((x) => x !== null));
-    base = common(sky.slice(3).filter((x) => x !== null));
-    label = first === base ? base : first + "→" + base;
+    const first = dry[0];
+    const last = dry[dry.length - 1];
+    const other = common(dry.filter((x) => x !== base));
+    if (other) {
+      const later =
+        first !== last &&
+        dry[1] === first &&
+        dry[dry.length - 2] === last &&
+        dry.lastIndexOf(first) < dry.indexOf(last);
+      pair = later
+        ? { first, second: last, later }
+        : { first: base, second: other, later };
+      label = pair.first + (later ? "→" : "時々") + pair.second;
+    }
   }
-  return { base, phenomena, label, partial };
+  return { base, phenomena, label, partial, pair };
 }

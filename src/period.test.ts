@@ -27,7 +27,7 @@ test("summarizes distinct phenomena and preserves dry transitions", () => {
   expect(period([61, 71, 95, 61, 71, 95, 61]).label).toBe("雨・雪・雷雨");
   expect(period([3, 61, 61, 61, 61, 61, 3]).label).toBe("雨時々曇り");
   expect(period([95, 95, 95, 96, 99, 95, 95]).label).toBe("雷雨");
-  expect(period([0, 1, 3, 3, 3, 1, 45]).label).toBe("晴れ→曇り");
+  expect(period([0, 1, 3, 3, 3, 3, 45]).label).toBe("晴れ→曇り");
   expect(period([45, 48, 45, 45, 45, 45, 0]).label).toBe("霧");
 });
 test("missing or unknown codes never contribute a condition", () => {
@@ -61,4 +61,10 @@ test("uses only the ending boundary for precipitation and flags missing boundari
     partial: true,
   });
   expect(period([3, 61, 61, 61, 61, 61, 61]).label).toBe("雨");
+});
+
+test("brief or alternating skies do not imply a lasting change", () => {
+  expect(period([0, 1, 3, 3, 3, 1, 45]).label).toBe("晴れ時々曇り");
+  expect(period([3, 3, 3, 3, 3, 0, 0]).label).toBe("曇り時々晴れ");
+  expect(period([3, 3, null, 0, 0, 0, 0]).pair).toBeUndefined();
 });

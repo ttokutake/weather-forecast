@@ -209,7 +209,7 @@ function start(MUNICIPALITIES: Municipality[]) {
   };
 
   const finite = (n: number | null): n is number => Number.isFinite(n);
-  function icon({ base, phenomena }: ReturnType<typeof period>) {
+  function icon({ base, phenomena, pair }: ReturnType<typeof period>) {
     const sun =
       '<circle cx="36" cy="30" r="21" fill="#ffb638"/><circle cx="36" cy="30" r="26" stroke="#ffc659" stroke-width="2" fill="none"/>';
     const cloud =
@@ -219,22 +219,40 @@ function start(MUNICIPALITIES: Municipality[]) {
       雪: '<path d="M0 -8V8M-7 -4L7 4M7 -4L-7 4M-3 -6L0 -4L3 -6M-3 6L0 4L3 6" stroke="#247fac" stroke-width="2.4" stroke-linecap="round" fill="none"/>',
       雷雨: '<path d="M-2 -11H8L2 -2H8L-7 10L-3 1H-9Z" fill="#ffbc22" stroke="#a96200" stroke-linejoin="round" stroke-width="1.4"/>',
     };
-    const sky =
-      base === "晴れ"
-        ? phenomena.length
-          ? `<g transform="translate(29 -2) scale(.66)">${sun}</g>`
-          : sun
-        : "";
     const fog =
-      base === "霧"
-        ? '<path d="M15 32H57M21 39H51" stroke="#73899f" stroke-width="3" stroke-linecap="round"/>'
-        : "";
-    const showCloud = phenomena.length > 0 || base === "曇り" || base === "霧";
+      '<path d="M15 32H57M21 39H51" stroke="#73899f" stroke-width="3" stroke-linecap="round"/>';
+    const shape = (kind: string) =>
+      kind === "晴れ" ? sun : kind === "霧" ? cloud + fog : cloud;
+    const layer = (kind: string, x: number, y: number, scale: number) =>
+      `<g data-sky="${kind}" transform="translate(${x} ${y}) scale(${scale})">${shape(kind)}</g>`;
+    const svg = (body: string) =>
+      `<svg aria-hidden="true" viewBox="0 0 72 62">${body}</svg>`;
+    if (pair) {
+      const { first, second, later } = pair;
+      if (later) {
+        const arrow =
+          '<path d="M41 12h19m-7-7 7 7-7 7" fill="none" stroke="#25547c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>';
+        return svg(
+          layer(first, -2, 2, 0.56) +
+            arrow +
+            layer(second, 28, second === "晴れ" ? 25 : 31, 0.64),
+        );
+      }
+      return svg(layer(second, 25, 1, 0.65) + layer(first, -3, 15, 0.81));
+    }
+    if (!phenomena.length) return svg(base ? shape(base) : "");
+    const backdrop =
+      base === "晴れ"
+        ? layer(base, 28, 0, 0.59) + layer("曇り", 0, 10, 0.82)
+        : shape(base ?? "曇り");
     const symbols = phenomena.map((kind, i) => {
       const x = 36 + (i - (phenomena.length - 1) / 2) * 22;
-      return `<g data-weather="${kind}" transform="translate(${x} 51)">${marks[kind]}</g>`;
+      const drop = '<path d="M0 -10Q-12 3 0 8Q12 3 0 -10Z" fill="#2176c5"/>';
+      const mark =
+        base && kind === "雨" && phenomena.length === 1 ? drop : marks[kind];
+      return `<g data-weather="${kind}" transform="translate(${x} 51)">${mark}</g>`;
     });
-    return `<svg aria-hidden="true" viewBox="0 0 72 62">${sky}${showCloud ? cloud : ""}${fog}${symbols.join("")}</svg>`;
+    return svg(backdrop + symbols.join(""));
   }
   const selectedHours = new Map<string, number>();
   let displayDay = "";
