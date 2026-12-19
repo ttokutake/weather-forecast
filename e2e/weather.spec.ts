@@ -437,9 +437,9 @@ test("shows compact UV levels at each boundary and preserves missing values", as
     [5.9, "中 5.9"],
     [6, "強 6"],
     [7.9, "強 7.9"],
-    [8, "極強 8"],
-    [10.9, "極強 10.9"],
-    [11, "最大 11"],
+    [8, "超強 8"],
+    [10.9, "超強 10.9"],
+    [11, "最強 11"],
     [null, "欠測"],
   ] as const) {
     const data = twoDays();

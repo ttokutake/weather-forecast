@@ -290,8 +290,8 @@ function start(MUNICIPALITIES: Municipality[]) {
             : uv < 8
               ? "強"
               : uv < 11
-                ? "極強"
-                : "最大") +
+                ? "超強"
+                : "最強") +
         " " +
         uv
       : "欠測";
