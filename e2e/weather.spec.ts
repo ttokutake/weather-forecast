@@ -571,7 +571,13 @@ test("orders changing skies and layers occasional conditions", async ({
       "data-sky",
       kind,
     );
-    await expect(icons.nth(i).locator(":scope > path")).toHaveCount(1);
+    const arrow = icons.nth(i).locator(":scope > path");
+    const direction = await arrow.evaluate((path: SVGPathElement) => {
+      const start = path.getPointAtLength(0);
+      const end = path.getPointAtLength(8);
+      return Math.atan2(end.y - start.y, end.x - start.x);
+    });
+    expect(direction).toBeCloseTo(kind === "晴れ" ? Math.PI / 4 : 0);
   }
   await expect(icons.nth(2).locator(":scope > path")).toHaveCount(0);
   await expect(icons.last().locator('[data-weather="雨"] path')).toBeVisible();
