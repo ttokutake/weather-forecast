@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import raw from "./data/municipalities.json";
 import type { Municipality } from "./locations";
-import { findPlaces, LEGACY_PLACES, loadPlaces } from "./locations";
+import {
+  findPlaces,
+  LEGACY_KEYS,
+  LEGACY_PLACES,
+  loadPlaces,
+  savePlaces,
+} from "./locations";
 
 const data = raw as Municipality[];
 const byId = new Map(data.map((row) => [row[0], row]));
@@ -37,20 +43,73 @@ test("islands and reorganized wards do not resolve to mismatched town halls", ()
       !byId.has("22131"),
   );
 });
-test("old favourites migrate and the new IDs remain stable", () => {
-  const mem = { getItem: (k: string) => (k.endsWith("v1") ? "[2,1]" : null) };
-  assert.deepEqual(loadPlaces(mem, byId), ["34208", "13104"]);
-  assert.deepEqual(
-    loadPlaces({ getItem: () => null }, byId),
-    LEGACY_PLACES.slice(0, 2),
-  );
-  assert.deepEqual(
-    loadPlaces(
-      { getItem: (k) => (k.endsWith("v2") ? '["01100","34208"]' : "[2,1]") },
-      byId,
-    ),
-    ["01100", "34208"],
-  );
+const key = "weather-forecast.v2";
+function device(values: Record<string, string>) {
+  const writes: string[] = [];
+  const storage = () => ({
+    getItem: (k: string) => values[k] ?? null,
+    setItem(k: string, v: string) {
+      writes.push(k);
+      values[k] = v;
+    },
+  });
+  return { load: () => loadPlaces(storage, byId), writes, values };
+}
+test("migrates valid codes ahead of legacy indices, then leaves current settings alone", () => {
+  const old = {
+    [LEGACY_KEYS.v2]: '["01100","34208"]',
+    [LEGACY_KEYS.v1]: "[2,1]",
+  };
+  const d = device({ ...old });
+  assert.deepEqual(d.load(), ["01100", "34208"]);
+  assert.deepEqual(d.values, { ...old, [key]: old[LEGACY_KEYS.v2] });
+  d.values[key] = '["13104","01100"]';
+  assert.deepEqual(d.load(), ["13104", "01100"]);
+  assert.deepEqual(d.writes, [key]);
+});
+test("falls back to valid indices if both code pairs are corrupt", () => {
+  const old = {
+    [LEGACY_KEYS.v2]: '["13206","99999"]',
+    [LEGACY_KEYS.v1]: "[2,0]",
+  };
+  const d = device({ ...old, [key]: "{" });
+  assert.deepEqual(d.load(), ["34208", "13206"]);
+  assert.deepEqual(d.values, { ...old, [key]: '["34208","13206"]' });
+});
+test("does not persist defaults over absent, corrupt or unreadable settings", () => {
+  const defaults = LEGACY_PLACES.slice(0, 2);
+  for (const raw of [
+    null,
+    "{",
+    "null",
+    "[]",
+    "[1]",
+    "[1,2,0]",
+    '[1,"2"]',
+    "[1,-1]",
+    "[3,2]",
+    "[1.5,2]",
+  ]) {
+    const d = device(
+      raw ? { [key]: raw, [LEGACY_KEYS.v2]: raw, [LEGACY_KEYS.v1]: raw } : {},
+    );
+    assert.deepEqual(d.load(), defaults);
+    assert.deepEqual(d.writes, []);
+  }
+  const blocked = () => {
+    throw new Error("disabled");
+  };
+  assert.deepEqual(loadPlaces(blocked, byId), defaults);
+  assert.equal(savePlaces(blocked, defaults), false);
+});
+test("retains migrated settings in memory when persistence fails", () => {
+  const storage = () => ({
+    getItem: (k: string) => (k === LEGACY_KEYS.v1 ? "[2,1]" : null),
+    setItem: () => {
+      throw new Error("quota");
+    },
+  });
+  assert.deepEqual(loadPlaces(storage, byId), ["34208", "13104"]);
 });
 test("missing and blank searches stay empty; broad queries cap DOM size", () => {
   assert.equal(findPlaces(data, "").total, 0);

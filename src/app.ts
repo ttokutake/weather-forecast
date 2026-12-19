@@ -6,6 +6,7 @@ import {
   LEGACY_PLACES,
   loadPlaces,
   type Municipality,
+  savePlaces,
 } from "./locations";
 import { period } from "./period";
 
@@ -29,8 +30,9 @@ function $(id: string) {
   if (!el) throw new Error(`Missing element: ${id}`);
   return el;
 }
+const deviceStorage = () => window.localStorage;
 const loadForecast = createForecastLoader({
-  getStorage: () => window.localStorage,
+  getStorage: deviceStorage,
   request: (url) => fetch(url, { signal: AbortSignal.timeout(12000) }),
   decode: decodeForecast,
 });
@@ -41,10 +43,6 @@ function start(MUNICIPALITIES: Municipality[]) {
     if (!row) throw new Error("Unknown municipality");
     return row;
   }
-  const key = "sorabiyori.v2";
-  const deviceStorage = {
-    getItem: (key: string) => window.localStorage.getItem(key),
-  };
   let prefs = loadPlaces(deviceStorage, places),
     slot = 0,
     dest = prefs[0],
@@ -197,12 +195,7 @@ function start(MUNICIPALITIES: Municipality[]) {
     e.preventDefault();
     if (document.activeElement === $("settings-query")) return;
     prefs = [...locationDraft];
-    let saved = true;
-    try {
-      localStorage.setItem(key, JSON.stringify(prefs));
-    } catch {
-      saved = false;
-    }
+    const saved = savePlaces(deviceStorage, prefs);
     settings.close();
     if (!$("forecast-page").hidden) refresh();
     showSettingsFeedback(saved);
