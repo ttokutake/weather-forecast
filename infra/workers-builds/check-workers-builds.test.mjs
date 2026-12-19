@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 const config = {
@@ -17,6 +21,7 @@ const config = {
 
 import {
   check as checkImpl,
+  pushBaseline,
   validConfiguration,
 } from "./check-workers-builds.mjs";
 
@@ -415,4 +420,55 @@ test("plan requests apply only for changes from a verified previous declaration"
   );
   assert.equal(drift.code, 2);
   assert.equal(drift.update, undefined);
+});
+
+test("only an unchanged declaration may migrate from the old Git path", async (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), "weather-builds-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args) =>
+    execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+  git("init", "-q", "-b", "main");
+  const commit = (file, data) => {
+    writeFileSync(join(cwd, file), JSON.stringify(data));
+    git("add", file);
+    git(
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.invalid",
+      "commit",
+      "-qm",
+      "fixture",
+    );
+    return git("rev-parse", "HEAD");
+  };
+  const path = "infra/workers-builds/workers-builds.json";
+  const baseline = (before, after) =>
+    pushBaseline({ BUILDS_BEFORE_SHA: before, GITHUB_SHA: after }, cwd);
+  const old = commit("workers-builds.json", config);
+  mkdirSync(join(cwd, "infra/workers-builds"), { recursive: true });
+  const moved = commit(path, config);
+  const calls = [];
+  const result = await checkImpl(
+    env,
+    (_, options) => {
+      calls.push(options.method);
+      return Response.json(fixture());
+    },
+    false,
+    () => baseline(old, moved),
+    config,
+    { plan: true },
+  );
+  assert.deepEqual(result, { code: 0, message: "match: 8 fields" });
+  assert.deepEqual(calls, ["GET"]);
+  const edited = commit(path, changed);
+  assert.throws(() => baseline(old, edited));
+  assert.throws(() => baseline(old, moved));
+  assert.deepEqual(baseline(moved, edited), config);
+  const restored = commit(path, config);
+  assert.deepEqual(baseline(edited, restored), changed);
+  const invalid = commit(path, null);
+  const repaired = commit(path, config);
+  assert.throws(() => baseline(invalid, repaired));
 });

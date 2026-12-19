@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
-import repositoryConfig from "../workers-builds.json" with { type: "json" };
+import repositoryConfig from "./workers-builds.json" with { type: "json" };
 
 const repository = "ttokutake/weather-forecast";
 const fields = {
@@ -48,7 +48,7 @@ function complete(page, count) {
   );
 }
 
-function pushBaseline(env) {
+export function pushBaseline(env, cwd) {
   const before = env.BUILDS_BEFORE_SHA;
   const after = env.GITHUB_SHA;
   if (
@@ -63,12 +63,31 @@ function pushBaseline(env) {
     throw new Error();
   const git = (...args) =>
     execFileSync("git", args, {
+      cwd,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     });
   if (git("rev-parse", "HEAD").trim() !== after) throw new Error();
   git("merge-base", "--is-ancestor", before, after);
-  const previous = JSON.parse(git("show", `${before}:workers-builds.json`));
+  const path = "infra/workers-builds/workers-builds.json";
+  const entry = (sha, file) =>
+    git(
+      "ls-tree",
+      "--format=%(objectmode) %(objectname)",
+      sha,
+      "--",
+      file,
+    ).trim();
+  const prior = entry(before, path);
+  const current = entry(after, path);
+  // Only cross paths for a byte-identical move of a regular file.
+  const source = prior ? path : "workers-builds.json";
+  if (
+    !current.startsWith("100644 ") ||
+    (prior ? !prior.startsWith("100644 ") : entry(before, source) !== current)
+  )
+    throw new Error();
+  const previous = JSON.parse(git("show", `${before}:${source}`));
   if (previous === null) throw new Error();
   return previous;
 }

@@ -1,14 +1,1 @@
-{
-  "scope": "Production Workers Builds settings. Preview settings and variables are excluded.",
-  "repository": "ttokutake/weather-forecast",
-  "expected": {
-    "branch_includes": ["main"],
-    "branch_excludes": [],
-    "path_includes": ["*"],
-    "path_excludes": [],
-    "root_directory": "/",
-    "build_caching_enabled": true,
-    "build_command": "pnpm build",
-    "deploy_command": "npx wrangler deploy"
-  }
-}
+infra/workers-builds/workers-builds.json
