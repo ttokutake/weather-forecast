@@ -284,14 +284,14 @@ function start(MUNICIPALITIES: Municipality[]) {
     $("low").textContent = temp(min);
     $("uv").textContent = finite(uv)
       ? (uv < 3
-          ? "弱い"
+          ? "弱"
           : uv < 6
             ? "中"
             : uv < 8
-              ? "強い"
+              ? "強"
               : uv < 11
-                ? "非常に強い"
-                : "極端に強い") +
+                ? "極強"
+                : "最大") +
         " " +
         uv
       : "欠測";
