@@ -8,26 +8,63 @@ export type Municipality = [
   pointLabel: string | null,
 ];
 export const LEGACY_PLACES = ["13206", "13104", "34208"];
+
+const PLACES_KEY = "weather-forecast.v2";
+export const LEGACY_KEYS = {
+  v2: "sorabiyori.v2",
+  v1: "sorabiyori.v1",
+} as const;
+type PlaceStorage = Pick<Storage, "getItem" | "setItem">;
+
+export function savePlaces(getStorage: () => PlaceStorage, ids: string[]) {
+  try {
+    getStorage().setItem(PLACES_KEY, JSON.stringify(ids));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function parsePair(raw: string | null): unknown[] | undefined {
+  if (!raw) return;
+  try {
+    const pair = JSON.parse(raw);
+    if (Array.isArray(pair) && pair.length === 2) return pair;
+  } catch {}
+}
+
 export function loadPlaces(
-  storage: Pick<Storage, "getItem">,
+  getStorage: () => PlaceStorage,
   places: ReadonlyMap<string, Municipality>,
 ): string[] {
   const exists = (id: unknown): id is string =>
     typeof id === "string" && places.has(id);
   try {
-    const current = JSON.parse(storage.getItem("sorabiyori.v2") ?? "null");
-    if (Array.isArray(current) && current.length === 2 && current.every(exists))
-      return current;
-  } catch {}
-  try {
-    const old = JSON.parse(storage.getItem("sorabiyori.v1") ?? "null");
-    if (
-      Array.isArray(old) &&
-      old.length === 2 &&
-      old.every((i) => Number.isInteger(i) && exists(LEGACY_PLACES[i]))
-    )
-      return old.map((i) => LEGACY_PLACES[i]);
-  } catch {}
+    const storage = getStorage();
+    const readCodes = (key: string) => {
+      const pair = parsePair(storage.getItem(key));
+      return pair?.every(exists) ? pair : undefined;
+    };
+    const current = readCodes(PLACES_KEY);
+    if (current) return current;
+
+    let migrated = readCodes(LEGACY_KEYS.v2);
+    if (!migrated) {
+      const indices = parsePair(storage.getItem(LEGACY_KEYS.v1));
+      const ids = indices?.map((i) =>
+        typeof i === "number" && Number.isInteger(i)
+          ? LEGACY_PLACES[i]
+          : undefined,
+      );
+      if (ids?.every(exists)) migrated = ids;
+    }
+    if (migrated) {
+      savePlaces(getStorage, migrated);
+      return migrated;
+    }
+  } catch {
+    // A blocked read must not trigger a write over an unknown value.
+  }
   return LEGACY_PLACES.slice(0, 2);
 }
 function normalizedLocation(value: string) {

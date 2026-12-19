@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { LEGACY_KEYS } from "../src/locations";
 
 function forecast(day: string, next: string, rain: Record<number, number>) {
   const time = [
@@ -185,6 +186,72 @@ test("shows weather and switches destinations without overwriting the home locat
   await expect(
     page.getByRole("heading", { name: /東京都 府中市/ }),
   ).toBeVisible();
+});
+
+test("migrates legacy codes before editing and preserves both older settings", async ({
+  page,
+}) => {
+  await expect(page.locator("#place")).toHaveText("東京都 府中市");
+  const old = {
+    [LEGACY_KEYS.v2]: '["34208","13206"]',
+    [LEGACY_KEYS.v1]: "[1,2]",
+  };
+  await page.evaluate((values) => {
+    for (const [key, value] of Object.entries(values))
+      localStorage.setItem(key, value);
+  }, old);
+  await page.reload();
+  await expect(page.locator("#place")).toHaveText("広島県 府中市");
+  const settings = () => page.evaluate(() => ({ ...localStorage }));
+  expect(await settings()).toMatchObject({
+    ...old,
+    "weather-forecast.v2": old[LEGACY_KEYS.v2],
+  });
+  await page.locator("#work-tab").tap();
+  await expect(page.locator("#place")).toHaveText("東京都 府中市");
+  await page.locator("#settings-open").tap();
+  await page.getByRole("button", { name: "職場の地点を変更" }).tap();
+  await page.locator("#settings-query").fill("福岡県那珂川市");
+  await page
+    .getByRole("button", { name: "福岡県 那珂川市", exact: true })
+    .tap();
+  await page.getByRole("button", { name: "保存", exact: true }).tap();
+  await page.reload();
+  await expect(page.locator("#place")).toHaveText("福岡県 那珂川市");
+  expect(await settings()).toMatchObject({
+    ...old,
+    "weather-forecast.v2": '["34208","40231"]',
+  });
+});
+test("recovers legacy indices even when automatic storage fails, and retries on reload", async ({
+  page,
+}) => {
+  await expect(page.locator("#place")).toHaveText("東京都 府中市");
+  await page.evaluate((keys) => {
+    localStorage.setItem(keys.v1, "[1,2]");
+    localStorage.setItem(keys.v2, "bad");
+  }, LEGACY_KEYS);
+  const block = await page.addInitScript(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "weather-forecast.v2")
+        throw new DOMException("quota", "QuotaExceededError");
+      write.call(this, key, value);
+    };
+  });
+  await page.reload();
+  await expect(page.locator("#place")).toHaveText("東京都 新宿区");
+  expect(
+    await page.evaluate(() => localStorage.getItem("weather-forecast.v2")),
+  ).toBeNull();
+  await block.dispose();
+  await page.reload();
+  await expect(page.locator("#place")).toHaveText("東京都 新宿区");
+  expect(
+    await page.evaluate(() => localStorage.getItem("weather-forecast.v2")),
+  ).toBe('["13104","34208"]');
+  await page.goto("/#destination-0");
+  await expect(page.locator("#place")).toHaveText("東京都 府中市");
 });
 
 test("persists the home location and leaves a cancelled office change unsaved", async ({

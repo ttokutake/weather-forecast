@@ -12,7 +12,7 @@ const placeA = "https://api.open-meteo.com/v1/forecast?latitude=35";
 const placeB = "https://api.open-meteo.com/v1/forecast?latitude=36";
 
 function fixture() {
-  const map = new Map([["sorabiyori.v2", "saved places"]]);
+  const map = new Map([["weather-forecast.v2", "saved places"]]);
   let requests = 0;
   let now = start;
   let fail = "";
@@ -96,7 +96,7 @@ test("different locations are cached separately and favourite data is untouched"
   assert.equal((await load(placeA, day, next)).forecast.max, 1);
   assert.equal((await load(placeB, day, next)).forecast.max, 2);
   assert.equal((await load(placeA, day, next)).forecast.max, 1);
-  assert.equal(f.map.get("sorabiyori.v2"), "saved places");
+  assert.equal(f.map.get("weather-forecast.v2"), "saved places");
 });
 
 test("crossing JST midnight ignores an otherwise fresh response", async () => {
