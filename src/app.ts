@@ -286,7 +286,7 @@ function start(MUNICIPALITIES: Municipality[]) {
       ? (uv < 3
           ? "弱い"
           : uv < 6
-            ? "中程度"
+            ? "中"
             : uv < 8
               ? "強い"
               : uv < 11
