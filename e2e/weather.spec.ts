@@ -285,7 +285,7 @@ test("switches the complete day from one response and remembers rain per date", 
   await expect(page.locator("#periods b")).toHaveText(["雨", "雨", "雨", "雨"]);
   await expect(page.locator("#high")).toHaveText("17°C");
   await expect(page.locator("#low")).toHaveText("9°C");
-  await expect(page.locator("#uv")).toHaveText("弱い 1");
+  await expect(page.locator("#uv")).toHaveText("弱 1");
   const selected = page.locator("#bars [aria-pressed=true]");
   await expect(selected).toHaveCount(0);
   await expect(read).toBeEmpty();
@@ -425,4 +425,34 @@ test("06:00 and next midnight rain match the preceding bars and cards", async ({
   await expect(cards).toHaveText(["曇り", "曇り", "曇り", "曇り時々雨"]);
   await expect(bars.first()).toHaveAccessibleName("0–1時 0 mm");
   await expect(bars.last()).toHaveAccessibleName("23–24時 1 mm");
+});
+
+test("shows compact UV levels at each boundary and preserves missing values", async ({
+  page,
+}) => {
+  await expect(page.locator("#uv")).toHaveText("中 3");
+  for (const [value, expected] of [
+    [2.9, "弱 2.9"],
+    [3, "中 3"],
+    [5.9, "中 5.9"],
+    [6, "強 6"],
+    [7.9, "強 7.9"],
+    [8, "超強 8"],
+    [10.9, "超強 10.9"],
+    [11, "最強 11"],
+    [null, "欠測"],
+  ] as const) {
+    const data = twoDays();
+    await page.route(
+      api,
+      (route) =>
+        route.fulfill({
+          json: { ...data, daily: { ...data.daily, uv_index_max: [value, 1] } },
+        }),
+      { times: 1 },
+    );
+    await page.clock.fastForward("00:11:00");
+    await page.locator("#home").tap();
+    await expect(page.locator("#uv")).toHaveText(expected);
+  }
 });
