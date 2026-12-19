@@ -29,10 +29,10 @@ jobs:
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           [[ "$HEAD_SHA" =~ ^[a-f0-9]{40}$ ]]
-          gh api "repos/$GITHUB_REPOSITORY/contents/workers-builds.json?ref=$HEAD_SHA" \
+          gh api "repos/$GITHUB_REPOSITORY/contents/infra/workers-builds/workers-builds.json?ref=$HEAD_SHA" \
             --jq .content | base64 --decode > "$RUNNER_TEMP/workers-builds-candidate.json"
       - name: Compare trusted main with live settings and validate the proposal
-        run: node scripts/check-workers-builds.mjs --pr-config "$RUNNER_TEMP/workers-builds-candidate.json"
+        run: node infra/workers-builds/check-workers-builds.mjs --pr-config "$RUNNER_TEMP/workers-builds-candidate.json"
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_WORKER_TAG: ${{ vars.CLOUDFLARE_WORKER_TAG }}
