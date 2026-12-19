@@ -223,8 +223,11 @@ function start(MUNICIPALITIES: Municipality[]) {
     if (pair) {
       const { first, second, later } = pair;
       if (later) {
-        const arrow =
-          '<path d="M41 12h19m-7-7 7 7-7 7" fill="none" stroke="#25547c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>';
+        const path =
+          first === "晴れ" && second === "曇り"
+            ? "M40 11l13 13V14m0 10H43"
+            : "M41 12h19m-7-7 7 7-7 7";
+        const arrow = `<path d="${path}" fill="none" stroke="#25547c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
         return svg(
           layer(first, -2, 2, 0.56) +
             arrow +
