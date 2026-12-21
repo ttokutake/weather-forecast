@@ -528,60 +528,48 @@ test("orders changing skies and layers occasional conditions", async ({
   page,
 }) => {
   const data = twoDays();
-  data.hourly.weather_code.fill(0);
-  data.hourly.weather_code.splice(
+  const change = (from: number, to: number) => [from, from, from, to, to, to];
+  data.hourly.weather_code = [
+    ...change(0, 3),
+    ...change(3, 0),
+    ...change(0, 45),
+    ...change(45, 0),
+    ...change(3, 45),
+    ...change(45, 3),
+    ...[0, 0, 3, 0, 0, 0],
+    ...[3, 3, 61, 3, 3, 3],
     0,
-    24,
-    0,
-    0,
-    0,
-    3,
-    3,
-    3,
-    3,
-    3,
-    3,
-    0,
-    0,
-    0,
-    0,
-    0,
-    3,
-    0,
-    0,
-    0,
-    3,
-    3,
-    61,
-    3,
-    3,
-    3,
-  );
+  ];
   await page.route(api, (route) => route.fulfill({ json: data }));
   await page.locator("#work-tab").tap();
-  await expect(page.locator("#periods b")).toHaveText([
-    "晴れ→曇り",
-    "曇り→晴れ",
-    "晴れ時々曇り",
-    "曇り時々雨",
-  ]);
   const icons = page.locator("#periods svg");
-  for (const [i, kind] of ["晴れ", "曇り"].entries()) {
-    await expect(icons.nth(i).locator("g").first()).toHaveAttribute(
-      "data-sky",
-      kind,
-    );
+  const checkChange = async (i: number, from: string, to: string) => {
+    await expect(page.locator("#periods b").nth(i)).toHaveText(`${from}→${to}`);
+    const layers = icons.nth(i).locator("[data-sky]");
+    await expect(layers.first()).toHaveAttribute("data-sky", from);
+    await expect(layers.last()).toHaveAttribute("data-sky", to);
     const arrow = icons.nth(i).locator(":scope > path");
     const direction = await arrow.evaluate((path: SVGPathElement) => {
       const start = path.getPointAtLength(0);
       const end = path.getPointAtLength(8);
       return Math.atan2(end.y - start.y, end.x - start.x);
     });
-    expect(direction).toBeCloseTo(kind === "晴れ" ? Math.PI / 4 : 0);
-  }
+    expect(direction).toBeCloseTo(Math.PI / 4);
+  };
+  await checkChange(0, "晴れ", "曇り");
+  await checkChange(1, "曇り", "晴れ");
+  await checkChange(2, "晴れ", "霧");
+  await checkChange(3, "霧", "晴れ");
+  await page.locator("#tomorrow").tap();
+  await checkChange(0, "曇り", "霧");
+  await checkChange(1, "霧", "曇り");
+  await expect(page.locator("#periods b").nth(2)).toHaveText("晴れ時々曇り");
+  await expect(page.locator("#periods b").last()).toHaveText("曇り時々雨");
   await expect(icons.nth(2).locator(":scope > path")).toHaveCount(0);
   await expect(icons.last().locator('[data-weather="雨"] path')).toBeVisible();
-  await page.locator("#tomorrow").tap();
+  data.hourly.weather_code.fill(0);
+  await page.clock.fastForward("00:11:00");
+  await page.locator("#home").tap();
   await expect(page.locator("#periods b")).toHaveText(Array(4).fill("晴れ"));
   await expect(icons.locator("circle")).toHaveCount(8);
 });
