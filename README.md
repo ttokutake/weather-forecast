@@ -20,7 +20,7 @@ pnpm dev
 
 | コマンド             | 確認内容                                               |
 | -------------------- | ------------------------------------------------------ |
-| `pnpm check`         | Biome の `pnpm lint` と TypeScript の `pnpm typecheck` |
+| `pnpm check`         | Biome、型検査、未使用ファイルの検査 `pnpm check:files` |
 | `pnpm test`          | Vitest の単体テスト                                    |
 | `pnpm test:coverage` | テストとカバレッジ判定                                 |
 | `pnpm build`         | Vite で配信用の `dist/` を生成                         |

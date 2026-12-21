@@ -39,7 +39,7 @@ jobs:
       - name: Type check
         run: pnpm typecheck
       - name: Check for unused files
-        run: pnpm exec knip --files
+        run: pnpm check:files
       - name: Test Workers Builds settings with mock responses
         run: node --test infra/workers-builds/check-workers-builds.test.mjs
       - name: Unit and integration tests with coverage
