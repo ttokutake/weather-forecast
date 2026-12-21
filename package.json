@@ -11,7 +11,8 @@
     "build": "vite build",
     "lint": "biome ci .",
     "typecheck": "tsc --noEmit",
-    "check": "pnpm lint && pnpm typecheck",
+    "check:files": "knip --files",
+    "check": "pnpm lint && pnpm typecheck && pnpm check:files",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test"
