@@ -23,7 +23,7 @@ function valid(value, type) {
     : typeof value === type;
 }
 
-export function validConfiguration(candidate, schema = triggerFields) {
+export function validConfiguration(candidate, schema = fields) {
   return (
     candidate?.repository === repository &&
     candidate.expected != null &&
@@ -153,12 +153,7 @@ export async function check(
   { plan = false, candidate, verifyId } = {},
 ) {
   const pr = candidate !== undefined;
-  // Only protected main may validate the first nine-field declaration.
-  const enrolling =
-    pr &&
-    validConfiguration(candidate, fields) &&
-    candidate.expected.previews_enabled === false;
-  if (pr && !enrolling && !validConfiguration(candidate))
+  if (pr && !validConfiguration(candidate))
     return unknown("invalid proposed production configuration");
   if (!validConfiguration(config))
     return unknown("invalid production configuration");
@@ -187,9 +182,15 @@ export async function check(
   try {
     const baseline = apply || plan ? loadBaseline(env) : null;
     const registered = validConfiguration(baseline);
-    const firstRegistration =
-      plan && baseline?.repository === repository && baseline.expected === null;
-    if ((apply || plan) && !registered && !firstRegistration)
+    // Enroll the ninth field only by matching live state, never by applying it.
+    const enrolling =
+      plan &&
+      validConfiguration(baseline, triggerFields) &&
+      isDeepStrictEqual(config.expected, {
+        ...baseline.expected,
+        previews_enabled: false,
+      });
+    if ((apply || plan) && !registered && !enrolling)
       return unknown("invalid baseline");
 
     if (!tag) {
@@ -237,25 +238,11 @@ export async function check(
     const actual = Object.fromEntries(
       Object.keys(triggerFields).map((key) => [key, matches[0][key]]),
     );
-    if (!validConfiguration({ repository, expected: actual }))
+    if (!validConfiguration({ repository, expected: actual }, triggerFields))
       return unknown("invalid live settings");
-    if (enrolling) {
-      if (
-        !isDeepStrictEqual(
-          { ...config.expected, previews_enabled: false },
-          candidate.expected,
-        )
-      )
-        return unknown("register previews separately");
-      const enabled = await readPreviews(request, account, token, tag);
-      if (typeof enabled !== "boolean") return enabled;
-      if (enabled || differences(actual, config.expected).length)
-        return unknown("initial registration must match live settings");
-      return {
-        code: 0,
-        message: "live/main: match; live/PR: match; previews_enabled=false",
-      };
-    }
+    const enabled = await readPreviews(request, account, token, tag);
+    if (typeof enabled !== "boolean") return enabled;
+    actual.previews_enabled = enabled;
     const drift = differences(actual, config.expected);
     if (pr) {
       const proposal = differences(config.expected, candidate.expected);
@@ -265,7 +252,7 @@ export async function check(
         message: `live/main: ${drift.join(", ") || "match"}; main/PR: ${proposal.join(", ") || "match"}; live/PR: ${liveProposal.join(", ") || "match"}`,
       };
     }
-    if (firstRegistration && drift.length)
+    if (enrolling && drift.length)
       return unknown("initial registration must match production");
     if (
       (apply || plan) &&
@@ -281,35 +268,64 @@ export async function check(
         update: { account, tag, trigger: id },
       };
     if (apply && drift.length) {
-      const patch = Object.fromEntries(
-        drift.map((field) => [field, config.expected[field]]),
+      const triggerPatch = Object.fromEntries(
+        drift
+          .filter((key) => Object.hasOwn(triggerFields, key))
+          .map((key) => [key, config.expected[key]]),
       );
-      const updated = await request(
-        `https://api.cloudflare.com/client/v4/accounts/${account}/builds/triggers/${id}`,
-        {
-          method: "PATCH",
-          redirect: "error",
-          signal: AbortSignal.timeout(20000),
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
+      const patches = [];
+      if (Object.keys(triggerPatch).length)
+        patches.push([`builds/triggers/${id}`, triggerPatch]);
+      if (drift.includes("previews_enabled"))
+        patches.push([
+          `builds/workers/${tag}`,
+          {
+            previews_enabled: config.expected.previews_enabled,
           },
-          body: JSON.stringify(patch),
-        },
-      );
-      if (updated.status !== 200) return httpError(updated.status);
-      if ((await updated.json()).success !== true)
-        return unknown("invalid response or configuration");
-      const verified = await check(env, request, false, undefined, config, {
-        verifyId: id,
-      });
-      if (verified.code === 0)
-        verified.message = `applied: ${drift.join(", ")}; ${verified.message}`;
-      return verified;
+        ]);
+
+      // Verify both resources after each write. Stop on any partial or ambiguous result.
+      const expected = { ...actual };
+      for (const [path, patch] of patches) {
+        const updated = await request(
+          `https://api.cloudflare.com/client/v4/accounts/${account}/${path}`,
+          {
+            method: "PATCH",
+            redirect: "error",
+            signal: AbortSignal.timeout(20000),
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(patch),
+          },
+        );
+        if (updated.status !== 200) return httpError(updated.status);
+        const { success, errors } = await updated.json();
+        if (
+          success !== true ||
+          (errors !== undefined && (!Array.isArray(errors) || errors.length))
+        )
+          return unknown("invalid response or configuration");
+        Object.assign(expected, patch);
+        const verified = await check(
+          env,
+          request,
+          false,
+          undefined,
+          { repository, expected },
+          { verifyId: id },
+        );
+        if (verified.code !== 0) return verified;
+      }
+      return { code: 0, message: `applied and verified: ${drift.join(", ")}` };
     }
     return drift.length
       ? { code: 1, message: `drift: ${drift.join(", ")}` }
-      : { code: 0, message: "match: 8 fields" };
+      : {
+          code: 0,
+          message: `match: ${Object.keys(fields).length} fields; previews_enabled=${enabled}`,
+        };
   } catch (error) {
     if (error?.name === "TimeoutError") return unknown("timeout");
     if (error instanceof SyntaxError) return unknown("invalid JSON");
