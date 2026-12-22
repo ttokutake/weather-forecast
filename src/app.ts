@@ -224,7 +224,7 @@ function start(MUNICIPALITIES: Municipality[]) {
       const { first, second, later } = pair;
       if (later) {
         const arrow =
-          '<path d="M40 11l13 13V14m0 10H43" fill="none" stroke="#25547c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>';
+          '<path d="M39 6Q54 6 54 22m-7-7 7 7 7-7" fill="none" stroke="#25547c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>';
         return svg(
           layer(first, -2, 2, 0.56) +
             arrow +
