@@ -549,12 +549,14 @@ test("orders changing skies and layers occasional conditions", async ({
     await expect(layers.first()).toHaveAttribute("data-sky", from);
     await expect(layers.last()).toHaveAttribute("data-sky", to);
     const arrow = icons.nth(i).locator(":scope > path");
-    const direction = await arrow.evaluate((path: SVGPathElement) => {
-      const start = path.getPointAtLength(0);
-      const end = path.getPointAtLength(8);
-      return Math.atan2(end.y - start.y, end.x - start.x);
-    });
-    expect(direction).toBeCloseTo(Math.PI / 4);
+    const [start, bend, tip] = await arrow.evaluate((path: SVGPathElement) =>
+      [0, 12, 24].map((distance) => {
+        const { x, y } = path.getPointAtLength(distance);
+        return { x, y };
+      }),
+    );
+    expect(bend.x - start.x).toBeGreaterThan(Math.abs(bend.y - start.y));
+    expect(tip.y - bend.y).toBeGreaterThan(Math.abs(tip.x - bend.x));
   };
   await checkChange(0, "晴れ", "曇り");
   await checkChange(1, "曇り", "晴れ");
