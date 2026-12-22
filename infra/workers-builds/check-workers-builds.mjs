@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 import repositoryConfig from "./workers-builds.json" with { type: "json" };
 
 const repository = "ttokutake/weather-forecast";
-const fields = {
+const triggerFields = {
   branch_includes: "patterns",
   branch_excludes: "patterns",
   path_includes: "patterns",
@@ -15,20 +15,22 @@ const fields = {
   deploy_command: "string",
 };
 
+const fields = { ...triggerFields, previews_enabled: "boolean" };
+
 function valid(value, type) {
   return type === "patterns"
     ? Array.isArray(value) && value.every((item) => typeof item === "string")
     : typeof value === type;
 }
 
-export function validConfiguration(candidate) {
+export function validConfiguration(candidate, schema = triggerFields) {
   return (
     candidate?.repository === repository &&
     candidate.expected != null &&
     typeof candidate.expected === "object" &&
     !Array.isArray(candidate.expected) &&
-    Object.keys(candidate.expected).length === Object.keys(fields).length &&
-    Object.entries(fields).every(([key, type]) =>
+    Object.keys(candidate.expected).length === Object.keys(schema).length &&
+    Object.entries(schema).every(([key, type]) =>
       valid(candidate.expected[key], type),
     )
   );
@@ -89,7 +91,7 @@ const httpError = (status) =>
       : "invalid response",
   );
 
-async function list(request, account, token, path) {
+async function read(request, account, token, path) {
   const response = await request(
     `https://api.cloudflare.com/client/v4/accounts/${account}/${path}`,
     {
@@ -103,12 +105,37 @@ async function list(request, account, token, path) {
   const { success, result, result_info, errors } = await response.json();
   if (
     success !== true ||
-    !Array.isArray(result) ||
-    (errors !== undefined && (!Array.isArray(errors) || errors.length)) ||
-    !complete(result_info, result.length)
+    (errors !== undefined && (!Array.isArray(errors) || errors.length))
   )
     return unknown("invalid or incomplete response");
-  return result;
+  return { result, result_info };
+}
+
+async function list(request, account, token, path) {
+  const data = await read(request, account, token, path);
+  if (data.code) return data;
+  if (
+    !Array.isArray(data.result) ||
+    !complete(data.result_info, data.result.length)
+  )
+    return unknown("invalid or incomplete response");
+  return data.result;
+}
+
+async function readPreviews(request, account, token, tag) {
+  const data = await read(request, account, token, `builds/workers/${tag}`);
+  if (data.code) return data;
+  const settings = data.result;
+  const repo = settings?.git_repository;
+  if (typeof settings?.previews_enabled !== "boolean")
+    return unknown("missing or invalid previews_enabled");
+  if (
+    (settings.script_tag !== undefined && settings.script_tag !== tag) ||
+    repo?.provider_type !== "github" ||
+    `${repo.provider_account_name}/${repo.repo_name}` !== repository
+  )
+    return unknown("Worker build repository or tag mismatch");
+  return settings.previews_enabled;
 }
 
 function differences(left, right) {
@@ -126,7 +153,12 @@ export async function check(
   { plan = false, candidate, verifyId } = {},
 ) {
   const pr = candidate !== undefined;
-  if (pr && !validConfiguration(candidate))
+  // Only protected main may validate the first nine-field declaration.
+  const enrolling =
+    pr &&
+    validConfiguration(candidate, fields) &&
+    candidate.expected.previews_enabled === false;
+  if (pr && !enrolling && !validConfiguration(candidate))
     return unknown("invalid proposed production configuration");
   if (!validConfiguration(config))
     return unknown("invalid production configuration");
@@ -203,10 +235,27 @@ export async function check(
     )
       return unknown("invalid trigger identity");
     const actual = Object.fromEntries(
-      Object.keys(fields).map((key) => [key, matches[0][key]]),
+      Object.keys(triggerFields).map((key) => [key, matches[0][key]]),
     );
     if (!validConfiguration({ repository, expected: actual }))
       return unknown("invalid live settings");
+    if (enrolling) {
+      if (
+        !isDeepStrictEqual(
+          { ...config.expected, previews_enabled: false },
+          candidate.expected,
+        )
+      )
+        return unknown("register previews separately");
+      const enabled = await readPreviews(request, account, token, tag);
+      if (typeof enabled !== "boolean") return enabled;
+      if (enabled || differences(actual, config.expected).length)
+        return unknown("initial registration must match live settings");
+      return {
+        code: 0,
+        message: "live/main: match; live/PR: match; previews_enabled=false",
+      };
+    }
     const drift = differences(actual, config.expected);
     if (pr) {
       const proposal = differences(config.expected, candidate.expected);
