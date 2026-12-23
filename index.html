@@ -7,15 +7,14 @@
 *{box-sizing:border-box}body{margin:0;background:#eff5fa;color:#142f4b;font:15px/1.55 "Yu Gothic UI",sans-serif}
 main{max-width:760px;margin:auto;padding:20px 14px}
 header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:6px}
-header{margin-bottom:20px;font-size:19px}button,input,select{font:inherit;color:inherit;border:1px solid #c2d4e4;background:white;border-radius:13px;padding:10px;min-height:44px}
+header{margin-bottom:20px;font-size:19px}button,input{font:inherit;color:inherit;border:1px solid #c2d4e4;background:white;border-radius:13px;padding:10px;min-height:44px}
 button{cursor:pointer;font-weight:600;font-size:14px}button:hover{border-color:#1463b0}
 :focus{outline:none}
 [aria-pressed=true]{background:#154c87;color:white;border-color:transparent}
 nav button{flex:1;padding:8px 2px}
-section,details,.panel{background:white;border-radius:21px;padding:18px;margin-top:14px;box-shadow:0 4px 18px #15354d08}
+section{background:white;border-radius:21px;padding:18px;margin-top:14px;box-shadow:0 4px 18px #15354d08}
 .hero{background:linear-gradient(130deg,#d2eaff,#eefaff 72%,#fff6db);padding:20px 14px}
 h1,h2,p{margin:0}h1{font-size:25px}h2{font-size:17px}small,footer,.sub{font-size:13px;color:#425e77}
-.tag{background:#fff6d7;color:#7a4900;border-radius:8px;padding:4px 9px;font-size:13px}
 .day-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
 .days{display:flex;border:0;margin:0;background:#ffffffb8;padding:3px;border-radius:15px}
 .days button{min-width:62px;padding:6px 12px;border:0;border-radius:12px}
@@ -35,11 +34,11 @@ svg{display:block;width:80%;max-width:84px;margin:6px auto}
 #bars i{position:absolute;bottom:0;left:12%;width:76%;border-radius:5px 5px 0 0;background:#247ac9}
 #bars span{position:absolute;bottom:0;left:0;width:100%;font-size:12px;color:#495668}
 #read{margin:14px 0 6px;font-weight:bold;color:#17558f}
-summary{cursor:pointer;font-weight:bold}select,input{width:100%;margin:6px 0 10px}
+input{width:100%;margin:6px 0 10px}
 #list button,#settings-list button{display:block;width:100%;margin:4px 0}
 footer{padding:18px 4px}a{color:#17558f}#status{margin:12px 2px 0;font-size:14px}
 @media(min-width:600px){main{padding:32px}.hero,section{padding:26px}.grid{margin:30px 0}.stats b{font-size:24px}}
-.mode-switch{display:flex;justify-content:flex-end;margin-top:12px}dialog{width:min(400px,calc(100% - 28px));border:1px solid #c2d4e4;border-radius:21px;padding:20px;color:inherit}dialog::backdrop{background:#142f4b66}dialog label{display:block;margin-top:12px}.settings-actions{justify-content:flex-end}.settings-actions button[type=submit]{background:#154c87;color:white}.setting-row{margin-top:12px}.settings-actions{margin-top:14px}
+dialog{width:min(400px,calc(100% - 28px));border:1px solid #c2d4e4;border-radius:21px;padding:20px;color:inherit}dialog::backdrop{background:#142f4b66}.settings-actions{justify-content:flex-end}.settings-actions button[type=submit]{background:#154c87;color:white}.setting-row{margin-top:12px}.settings-actions{margin-top:14px}
 #settings-feedback{position:fixed;z-index:2;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));max-width:calc(100% - 24px);width:max-content;box-sizing:border-box;color:white}
 #settings-feedback[data-state]{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:#183d63;box-shadow:0 3px 12px #142f4b44;font-size:14px;line-height:1.45}
 #settings-feedback[data-state="error"]{background:#802c2c}
@@ -50,7 +49,7 @@ footer{padding:18px 4px}a{color:#17558f}#status{margin:12px 2px 0;font-size:14px
  nav{position:fixed;z-index:1;inset:auto 0 0;min-height:var(--weather-tabs-height);padding:8px max(14px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));background:#eff5fa;border-top:1px solid #c2d4e4}
  #settings-feedback{bottom:calc(12px + var(--weather-tabs-height))}
 }
-html[data-keyboard-focus] :is(button,input,a,summary):focus,
+html[data-keyboard-focus] :is(button,input,a):focus,
 html[data-keyboard-focus] #bars button:focus,
 html[data-keyboard-focus] .settings-actions button:focus {
  background:#3c245d;color:white;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:2px
@@ -59,7 +58,7 @@ html[data-keyboard-focus] #bars button:focus span{color:inherit;text-decoration:
 html[data-keyboard-focus] #bars button:focus i{background:#c4a6ea}
 html[data-keyboard-focus] input:focus::placeholder{color:#efe4ff;opacity:1}
 @media(forced-colors:active){
- html[data-keyboard-focus] :is(button,input,a,summary):focus,
+ html[data-keyboard-focus] :is(button,input,a):focus,
  html[data-keyboard-focus] #bars button:focus,
  html[data-keyboard-focus] .settings-actions button:focus {
   forced-color-adjust:none;background:Highlight;color:HighlightText
