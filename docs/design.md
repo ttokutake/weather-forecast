@@ -38,7 +38,7 @@
 
 - ビルドは `pnpm build` です。Cloudflare Workers Builds でも同じコマンドを使います。ビルドには開発依存が必要です。
 - [Workers Builds の宣言](../infra/workers-builds/workers-builds.json) の `previews_enabled: false` で非本番ブランチのビルドを停止します。公開プレビュー URL とは別の設定です。
-- [wrangler.jsonc](../wrangler.jsonc) は Static Assets として `dist/` のみを配信します。HTML、JS、自治体 JSON が対象です。`workers_dev: true` と `preview_urls: false` を維持します。GitHub Actions からアプリはデプロイしません。
+- [wrangler.jsonc](../wrangler.jsonc) は Static Assets として `dist/` のみを配信します。HTML、JS、自治体 JSON が対象です。`workers_dev: true` と `preview_urls: false` を維持します。直接配信の切替前は Workers Builds だけが本番に配信します。
 
 公開範囲や用途を変更する際は [Open-Meteo 利用条件](https://open-meteo.com/en/terms) の非商用条件、利用上限、出典・加工の表示と [気象庁の予報業務FAQ](https://www.jma.go.jp/jma/kishou/minkan/q_a_m.html) を確認してください。予報取得時は地点の座標が提供元のログに残る可能性があります。
 
@@ -49,3 +49,13 @@ GitHub Environments はどちらも `main` に限定し、対象の Cloudflare �
 - `cloudflare-builds-read` に変数 `CLOUDFLARE_ACCOUNT_ID` とシークレット `CLOUDFLARE_BUILDS_READ_TOKEN`（Workers Metadata Read-Only）を設定します。
 - `cloudflare-builds-production` にシークレット `CLOUDFLARE_BUILDS_WRITE_TOKEN`（Workers CI Write）を設定します。
 - GitHub の `main` 保護では、[ルール定義](../.github/rulesets/codeql-main.json) の `verify` に加えて `Workers Builds / production drift` も必須チェックに指定します。発行元はどちらも GitHub Actions です。
+
+### GitHub Actions 直接配信の試行
+
+リポジトリ変数 `WEATHER_DIRECT_DEPLOY` が未設定なら現行の Workers Builds を使います。`enabled` にすると Builds の設定照合・反映を停止し、保護された main の初回 push 実行だけが直接配信の対象になります。変数の変更だけでは Cloudflare の自動配信は止まりません。
+
+1. main の更新を止め、切替 PR の必須チェックと旧ビルドの完了を確認します。現行の Worker バージョン ID、Git 接続、ビルド設定、変数とトークンの復元元を控えます。復元できなければ切断しません。
+2. main 限定の `cloudflare-builds-production` に変数 `CLOUDFLARE_ACCOUNT_ID` とシークレット `CLOUDFLARE_DEPLOY_TOKEN` を設定します。[アカウントトークン](https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/) は `weather-forecast` だけを対象に Individual Workers の Editor を使います。
+3. 対象 Worker の Settings → Builds → [Disconnect](https://developers.cloudflare.com/workers/ci-cd/builds/#disconnecting-builds) を確認してから変数を `enabled` にし、検査済みの切替 PR をマージします。既存の `Workers Builds / production drift` の必須指定だけを初回配信成功後、次の PR 前に解除します。`verify` と CodeQL は残します。
+4. [Verify](../.github/workflows/verify.yml) の `publish` は同じ SHA の CodeQL 成功を待ち、ドライランと E2E 済みの成果物を直列で配信します。Worker のバージョンメッセージと main SHA、公開画面を確認します。失敗や応答不明時は配信履歴を確認し、再実行で再送しません。
+5. 復旧時は main の更新を止め、配信中の処理が終了してから変数を解除します。必要なら [Deployments → Rollback](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/) で控えた版に戻します。Builds 再開には別途再接続・設定復元が必要です。再接続時の自動配信に注意し、設定照合と必須指定を復旧してから更新を再開します。
