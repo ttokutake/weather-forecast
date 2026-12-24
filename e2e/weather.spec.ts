@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import { LEGACY_KEYS } from "../src/locations";
 
@@ -56,6 +58,11 @@ test.beforeEach(async ({ page }) => {
     }),
   );
   await page.goto("/");
+});
+
+test("Wrangler serves the same directory as the Vite preview", () => {
+  const { assets } = JSON.parse(readFileSync("wrangler.jsonc", "utf8"));
+  expect(resolve(assets.directory)).toBe(resolve("dist"));
 });
 
 test("tracks JST boundaries and selects the hour ending at the API timestamp", async ({
