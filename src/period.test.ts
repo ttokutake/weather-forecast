@@ -8,6 +8,7 @@ test("keeps even one wet hour at every position", () => {
     [71, "雪"],
     [86, "雪"],
     [95, "雷雨"],
+    [97, "雷雨"],
     [99, "雷雨"],
   ] as const) {
     for (let i = 0; i < 6; i++) {
