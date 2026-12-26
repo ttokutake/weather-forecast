@@ -32,6 +32,7 @@ function condition(code: number | null) {
       return "雪";
     case 95:
     case 96:
+    case 97:
     case 99:
       return "雷雨";
     default:
