@@ -36,6 +36,6 @@
 
 保護された `main` の最新コミットで `verify` と CodeQL が成功すると、`publish` が検証済みの `dist/` を [Wrangler](../wrangler.jsonc) で配信します。PR と再実行では配信しません。
 
-GitHub Environment `cloudflare-builds-production` は `main` に限定し、変数 `CLOUDFLARE_ACCOUNT_ID` とシークレット `CLOUDFLARE_DEPLOY_TOKEN` を設定します。[アカウントトークン](https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/) は `weather-forecast` だけを対象に Individual Workers の Editor を使います。
+GitHub の Repository Variables に `CLOUDFLARE_ACCOUNT_ID` を設定します。Environment `cloudflare-production` は `main` に限定し、Environment Secret に `CLOUDFLARE_DEPLOY_TOKEN` を登録します。[アカウントトークン](https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/) は `weather-forecast` だけを対象に Individual Workers の Editor を使います。
 
 公開範囲や用途を変更する際は [Open-Meteo 利用条件](https://open-meteo.com/en/terms) の非商用条件、利用上限、出典・加工の表示と [気象庁の予報業務FAQ](https://www.jma.go.jp/jma/kishou/minkan/q_a_m.html) を確認してください。予報取得時は地点の座標が提供元のログに残る可能性があります。
