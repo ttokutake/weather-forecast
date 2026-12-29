@@ -20,6 +20,7 @@ async function checkOutput(dir: string, prefix = "") {
     if (
       entry.isFile() &&
       (name === "index.html" ||
+        name === "_headers" ||
         /^assets\/(index-[\w-]+\.js|municipalities-[\w-]+\.json)$/.test(name) ||
         /^src\/((app|forecast-cache|forecast-data|locations)\.js|data\/municipalities\.json)$/.test(
           name,
@@ -34,6 +35,20 @@ export default defineConfig({
     {
       name: "check-weather-output",
       apply: "build",
+      generateBundle(_, bundle) {
+        const source = Object.keys(bundle)
+          .filter((file) =>
+            /^assets\/(index-[\w-]{8}\.js|municipalities-[\w-]{8}\.json)$/.test(
+              file,
+            ),
+          )
+          .map(
+            (file) =>
+              `/${file}\n  Cache-Control: public, max-age=31536000, immutable\n`,
+          )
+          .join("\n");
+        this.emitFile({ type: "asset", fileName: "_headers", source });
+      },
       async configResolved(config) {
         if (config.build.write)
           await checkOutput(resolve(config.root, config.build.outDir));
