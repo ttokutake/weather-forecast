@@ -26,7 +26,7 @@
 
 ## CI と依存管理
 
-- [Verify](../.github/workflows/verify.yml) の `checks` と `e2e` は `.node-version` を読み、`pnpm install --frozen-lockfile` を実行します。
+- [CI](../.github/workflows/ci.yml) の `checks` と `e2e` は `.node-version` を読み、`pnpm install --frozen-lockfile` を実行します。
 - `checks` は PR で依存の変更を検査し、重大度 high 以上の既知の脆弱性があれば失敗します。`pnpm lint`、`pnpm typecheck`、`pnpm check:files`、`pnpm test:coverage` を実行します。予報変換、キャッシュ、地点検索の文・分岐・関数・行に80%の基準を設定しています。
 - `e2e` は `pnpm build` の後に Chromium を準備し、`pnpm test:e2e` で配信用ファイルを検証します。Cloudflare の配信設定は固定版の Wrangler のドライランでも検査します。トークンや配信は不要です。Playwright は Open-Meteo の応答を固定し、通信失敗も再現します。
 - 両ジョブの成功を `verify` が確認します。CodeQL（Default setup） は別に実行します。[main に適用されるルール](https://github.com/ttokutake/weather-forecast/rules?ref=refs%2Fheads%2Fmain) は CodeQL の High 以上の脆弱性と Error を対象にしています。
