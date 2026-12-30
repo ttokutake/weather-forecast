@@ -404,6 +404,11 @@ test("zero rainfall stays blank and selectable on both days", async ({
   await expect(hours.nth(6).locator("i")).toBeVisible();
   await expect(hours.nth(7)).toHaveText("×");
   await expect(hours.nth(7)).toHaveAccessibleName("7–8時 欠測");
+  await hours.nth(7).tap();
+  await expect(page.locator("#bars [aria-pressed=true]")).toHaveAccessibleName(
+    "7–8時 欠測",
+  );
+  await expect(read).toHaveText("7–8時 欠測");
   for (const day of ["today", "tomorrow"]) {
     await page.locator(`#${day}`).tap();
     const dry = hours.nth(2);

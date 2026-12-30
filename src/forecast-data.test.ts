@@ -55,6 +55,24 @@ test("zero is distinct from missing and invalid values", () => {
   assert.equal(out.max, 14);
   assert.equal(out.min, 2);
 });
+test("a missing timestamp leaves a gap without shifting later hours", () => {
+  for (let end = 1; end <= 24; end++) {
+    const data = sample();
+    const { time, precipitation, weather_code } = data.hourly;
+    precipitation[6] = 0;
+    const mm = precipitation.slice(1);
+    const codes: (number | null)[] = [...weather_code];
+    mm[end - 1] = null;
+    codes[end] = null;
+
+    for (const column of [time, precipitation, weather_code]) {
+      column.splice(end, 1);
+    }
+    const out = decodeForecast(data, day, next);
+    assert.deepEqual(out.mm, mm, `rain ending at hour ${end}`);
+    assert.deepEqual(out.codes, codes, `weather at hour ${end}`);
+  }
+});
 test("rejects an invalid or stale API response", () => {
   assert.throws(() => decodeForecast({}, day, next));
   assert.throws(() => decodeForecast(sample(), next, "2027-01-02"));

@@ -90,6 +90,20 @@ test("reload reuses validated data under ten minutes, not at the ten-minute boun
   assert.equal(f.requests(), 2);
 });
 
+test("memory reuse requires an age in [0, 10 minutes), even without storage", async () => {
+  const f = fixture();
+  f.deny();
+  f.advance(-3600000);
+  const load = f.loader();
+  const first = await load(placeA, day, next);
+  f.advance(599999);
+  assert.deepEqual(await load(placeA, day, next), first);
+  f.advance(1);
+  assert.equal((await load(placeA, day, next)).forecast.max, 2);
+  f.advance(-1);
+  assert.equal((await load(placeA, day, next)).forecast.max, 3);
+});
+
 test("different locations are cached separately and favourite data is untouched", async () => {
   const f = fixture();
   const load = f.loader();
@@ -97,6 +111,18 @@ test("different locations are cached separately and favourite data is untouched"
   assert.equal((await load(placeB, day, next)).forecast.max, 2);
   assert.equal((await load(placeA, day, next)).forecast.max, 1);
   assert.equal(f.map.get("weather-forecast.v2"), "saved places");
+});
+
+test("the three forecast dates advance together at JST midnight on leap day", () => {
+  const midnight = Date.parse("2028-02-29T00:00:00+09:00");
+  const dates = (at: number) =>
+    [0, 1, 2].map((offset) => forecastDay(at, offset));
+  assert.deepEqual(dates(midnight - 1), [
+    "2028-02-28",
+    "2028-02-29",
+    "2028-03-01",
+  ]);
+  assert.deepEqual(dates(midnight), ["2028-02-29", "2028-03-01", "2028-03-02"]);
 });
 
 test("crossing JST midnight ignores an otherwise fresh response", async () => {
