@@ -4,7 +4,7 @@
 
 ## ローカル起動
 
-[.node-version](.node-version) の Node.js 26 と [package.json](package.json) の pnpm 12.29.0 を使います。
+Node.js は [.node-version](.node-version) で、pnpm は [package.json](package.json) の `packageManager` で指定したバージョンを使います。
 
 ```sh
 pnpm install --frozen-lockfile
