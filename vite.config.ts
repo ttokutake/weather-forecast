@@ -1,5 +1,6 @@
 import { lstat, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 // Vite empties outDir. Refuse links and unexpected files before it does so.
@@ -32,6 +33,7 @@ async function checkOutput(dir: string, prefix = "") {
 }
 export default defineConfig({
   plugins: [
+    react(),
     {
       name: "check-weather-output",
       apply: "build",
@@ -61,11 +63,11 @@ export default defineConfig({
   test: {
     include: ["src/**/*.test.ts"],
     coverage: {
-      include: ["src/**/*.ts"],
+      include: ["src/**/*.{ts,tsx}"],
       exclude: ["**/*.test.ts"],
       reporter: ["text", "html"],
       thresholds: {
-        // Browser interactions in app.ts are covered by Playwright.
+        // Browser interactions in TSX are covered by Playwright.
         "src/{forecast-cache,forecast-data,locations}.ts": {
           lines: 80,
           functions: 80,
