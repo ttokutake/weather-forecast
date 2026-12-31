@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
-// Vite empties outDir. Refuse links and unexpected files before it does so.
+// Vite が outDir を空にする前に、シンボリックリンクや想定外のファイルがあればビルドを止める。
 async function checkOutput(dir: string, prefix = "") {
   const stat = await lstat(dir).catch((error: NodeJS.ErrnoException) => {
     if (error.code !== "ENOENT") throw error;
@@ -17,7 +17,7 @@ async function checkOutput(dir: string, prefix = "") {
       await checkOutput(join(dir, entry.name), `${name}/`);
       continue;
     }
-    // Also accept files produced by the previous build on the first upgrade.
+    // 初回の移行時に備え、旧ビルドの出力ファイルも許可する。
     if (
       entry.isFile() &&
       (name === "index.html" ||
@@ -67,7 +67,7 @@ export default defineConfig({
       exclude: ["**/*.test.ts"],
       reporter: ["text", "html"],
       thresholds: {
-        // Browser interactions in TSX are covered by Playwright.
+        // TSX の画面操作は Playwright で検証する。
         "src/{forecast-cache,forecast-data,locations}.ts": {
           lines: 80,
           functions: 80,

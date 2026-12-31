@@ -79,7 +79,7 @@ function fixture() {
 
 test("reload reuses validated data under ten minutes, not at the ten-minute boundary", async () => {
   const f = fixture();
-  // Use an earlier time so this case does not cross JST midnight.
+  // 日本時間（JST）の午前0時をまたがないよう、テストの開始時刻を早める。
   f.advance(-3600000);
   const first = await f.loader()(placeA, day, next);
   f.advance(599999);

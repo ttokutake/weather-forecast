@@ -71,7 +71,7 @@ export function createForecastLoader({
           const forecast = decode(entry.data, selection.day, selection.next);
           return { forecast, retrievedAt: entry.at };
         } catch {
-          // A broken local copy should not prevent a new request.
+          // ローカルのキャッシュが壊れていても、新しい予報を取得する。
         }
       }
     }
@@ -95,7 +95,7 @@ export function createForecastLoader({
         const latest = [recent, ...others].slice(0, FORECAST_CACHE_LIMIT);
         getStorage().setItem(FORECAST_CACHE_KEY, JSON.stringify(latest));
       } catch {
-        // Storage is optional; live forecasts still work when it is unavailable.
+        // ストレージが使えなくても、取得した予報はそのまま返す。
       }
     }
     return { forecast, retrievedAt };
