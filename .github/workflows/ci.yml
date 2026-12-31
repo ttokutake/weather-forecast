@@ -11,7 +11,7 @@ permissions:
 env:
   WRANGLER_VERSION: "4.173.1"
 
-# Never cancel an active publish when a new commit reaches main.
+# main に新しいコミットが入っても、進行中の本番配信は中断しない。
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -161,7 +161,7 @@ jobs:
           test "$GITHUB_RUN_ATTEMPT" = 1
           test -s dist/index.html
           test -s wrangler.jsonc
-          # Stop if the Cloudflare Workers and Pages app also picked up this commit.
+          # Cloudflare Workers and Pages アプリもこのコミットを検出した場合は、二重配信を防ぐために停止する。
           checks="repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs"
           test "$(gh api "$checks?app_id=85455&filter=all" --jq .total_count)" = 0
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"

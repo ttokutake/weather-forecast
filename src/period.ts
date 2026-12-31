@@ -47,8 +47,8 @@ function common(items: string[]) {
   )[0];
 }
 
-// Seven timestamps bound six hours. Sky conditions are instantaneous,
-// precipitation codes describe the hour ending at each timestamp.
+// 6時間分の予報には、両端を含む7時点のデータを使う。
+// 晴れ・曇り・霧は各時点の状態を、降水コードはその時点までの直前1時間を表す。
 export function period(codes: (number | null)[]) {
   const samples = codes.map(condition);
   const sky = samples

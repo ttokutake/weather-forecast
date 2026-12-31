@@ -63,7 +63,7 @@ export function loadPlaces(
       return migrated;
     }
   } catch {
-    // A blocked read must not trigger a write over an unknown value.
+    // 読み取りが拒否された場合は、内容を確認できない保存データを上書きしない。
   }
   return LEGACY_PLACES.slice(0, 2);
 }
