@@ -142,7 +142,7 @@ function App({
               location.hash = `destination-${id}`;
             }}
           />
-          <small>候補は全国の自治体の代表点です。一部未収録。</small>
+          <small>自治体の代表点（一部未収録）</small>
         </section>
       </div>
       <ForecastPage
