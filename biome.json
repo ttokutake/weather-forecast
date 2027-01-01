@@ -16,7 +16,10 @@
     "rules": {
       "preset": "recommended",
       "correctness": {
-        "noUndeclaredVariables": "error"
+        "noUndeclaredVariables": "error",
+        "noUnusedFunctionParameters": "error",
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error"
       }
     }
   },
