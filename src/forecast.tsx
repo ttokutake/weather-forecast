@@ -116,7 +116,7 @@ function Rain({
       <p id="read" aria-live="polite">
         {selected !== undefined && bars[selected].label}
       </p>
-      <small>時間帯を選ぶと値を表示します。空欄は0 mm、×は欠測。</small>
+      <small>時間を選択（空欄は0 mm、×は欠測）</small>
     </section>
   );
 }
@@ -245,8 +245,8 @@ export function ForecastPage({
         />
       )}
       <footer>
-        市区町村の代表座標を予報元の{" "}
-        <a href="https://open-meteo.com/">Open-Meteo</a> に送信します。
+        市区町村の代表座標を <a href="https://open-meteo.com/">Open-Meteo</a>{" "}
+        に送信
         <br />
         予報データ：
         <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>

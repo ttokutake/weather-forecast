@@ -32,7 +32,7 @@ export function PlaceSearch({
         ref={input}
         id={settings ? "settings-query" : "query"}
         aria-label={label ?? "地点を検索"}
-        placeholder={label ?? "市区町村・都道府県で絞り込む"}
+        placeholder={label ?? "市区町村・都道府県"}
         value={query}
         onChange={(e) => setQuery(e.currentTarget.value)}
       />
@@ -42,11 +42,11 @@ export function PlaceSearch({
         role="status"
       >
         {!query.trim()
-          ? "市区町村名を入力してください。"
+          ? ""
           : !total
-            ? "候補がありません。都道府県名や別の表記もお試しください。"
+            ? "候補なし。都道府県名や別の表記で再検索"
             : total > matches.length
-              ? `${total}件のうち${matches.length}件を表示。名前を追加して絞り込めます。`
+              ? `${total}件中${matches.length}件表示。地名を追加して絞る`
               : `${total}件`}
       </p>
       <div id={settings ? "settings-list" : "list"}>
@@ -144,9 +144,6 @@ export function Settings({
           }}
         >
           <h2 id="settings-title">地点設定</h2>
-          <p className="sub">
-            予報画面の「自宅」「職場」で開く地点を選びます。
-          </p>
           {slots.map((label, i) => {
             const id = i === 0 ? "usual" : "office";
             const row = places.get(draft[i]);
