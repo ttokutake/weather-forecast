@@ -26,6 +26,8 @@ pnpm dev
 | `pnpm build`         | Vite で配信用の `dist/` を生成                         |
 | `pnpm preview`       | ビルド結果を [ローカルで確認](http://127.0.0.1:4173/)  |
 
+`pnpm check:files` は Git の追跡対象を調べます。新しいファイルは `git add` してから確認してください。
+
 E2E はプレビューを停止してから実行します。初回は Chromium のインストールが必要です。
 
 ```sh
