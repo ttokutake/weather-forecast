@@ -189,11 +189,16 @@ export function ForecastPage({
   const date = new Date(target);
   const forecast = result && result !== "error" ? result.forecast : undefined;
   const status =
-    result === "error"
-      ? "予報を取得できませんでした。"
-      : result
-        ? `Open-Meteo の予報 ｜ ${new Date(result.retrievedAt).toLocaleTimeString("ja-JP", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit" })} 取得`
-        : "予報を取得中…";
+    result === "error" ? (
+      "予報を取得できませんでした。"
+    ) : result ? (
+      `Open-Meteo の予報 ｜ ${new Date(result.retrievedAt).toLocaleTimeString("ja-JP", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit" })} 取得`
+    ) : (
+      <>
+        <span className="forecast-spinner" aria-hidden="true" />
+        <span className="sr-only">予報を取得中…</span>
+      </>
+    );
   return (
     <div id="forecast-page">
       <p id="status" role="status">

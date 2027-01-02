@@ -295,18 +295,38 @@ test("failed forecasts hide the previous place's data until retry succeeds", asy
   page,
 }) => {
   await expect(page.getByText("23°C")).toBeVisible();
+  const status = page.locator("#status");
+  const spinner = status.locator('[aria-hidden="true"]');
+  const height = await status.evaluate((el) => el.clientHeight);
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   await page.route(
-    "https://api.open-meteo.com/**",
-    (route) => route.fulfill({ status: 503 }),
+    api,
+    async (route) => {
+      await pending;
+      await route.fulfill({ status: 503 });
+    },
     { times: 1 },
   );
   await page.getByRole("button", { name: "職場", exact: true }).tap();
+  await expect(status).toMatchAriaSnapshot("- status: 予報を取得中…");
+  await expect(spinner).toHaveCSS("animation-name", /spin/);
+  await expect(spinner).toHaveCSS("opacity", "1");
+  expect(await status.evaluate((el) => el.clientHeight)).toBe(height);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(spinner).toHaveCSS("animation-name", "none");
+  await expect(spinner).toBeVisible();
+  release();
   const retry = page.getByRole("button", { name: "再試行" });
   await expect(retry).toBeVisible();
+  await expect(spinner).toBeHidden();
   await expect(page.getByText("23°C")).toBeHidden();
   await retry.tap();
   await expect(page.getByText("23°C")).toBeVisible();
   await expect(retry).toBeHidden();
+  await expect(status).toContainText("Open-Meteo");
 });
 
 test("keeps weather and municipality attribution in the mobile footer", async ({
